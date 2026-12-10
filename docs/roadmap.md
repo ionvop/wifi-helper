@@ -265,6 +265,10 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Goal:** Isolate all GenieACS communication behind a testable contract.
 
+**Status:** Complete — implemented and verified on 2026-12-10.
+
+**Completion note:** Verified with `php artisan test --compact tests/Unit/Services/GenieACS tests/Unit/Services/RouterServiceTest.php tests/Feature/GenieAcsMockDriverTest.php`, `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/WifiSettingsTest.php tests/Feature/Database/DemoSeederTest.php`, `php artisan test --compact`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The contract now has mock and HTTP API implementations, configurable mock scenarios, response normalization, safe exception translation, parameter mapping resolution, and server-side-only credentials.
+
 **Steps**
 
 1. Add `config/genieacs.php` with:
