@@ -145,6 +145,10 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Goal:** Implement secure customer login, logout, session handling, and account eligibility checks.
 
+**Status:** Complete — implemented and verified on 2026-12-10.
+
+**Completion note:** Verified with `php artisan test --compact tests/Feature/Auth`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`.
+
 **Steps**
 
 1. Add named routes for login, logout, and the authenticated dashboard area.
