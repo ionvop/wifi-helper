@@ -9,6 +9,7 @@ use App\Models\Router;
 use App\Models\User;
 use App\Models\WifiChangeRequest;
 use App\Services\RouterInformationService;
+use App\Services\WifiPasswordReplayService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,12 +46,12 @@ class WifiController extends Controller
     /**
      * Accept a Wi-Fi configuration request.
      */
-    public function store(ChangeWifiRequest $request): RedirectResponse
+    public function store(ChangeWifiRequest $request, WifiPasswordReplayService $passwordReplay): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
 
-        $wifiChangeRequest = DB::transaction(function () use ($request, $user): WifiChangeRequest {
+        $wifiChangeRequest = DB::transaction(function () use ($request, $user, $passwordReplay): WifiChangeRequest {
             $wifiChangeRequest = WifiChangeRequest::create([
                 'router_id' => $request->integer('router_id'),
                 'user_id' => $user->id,
@@ -61,6 +62,7 @@ class WifiController extends Controller
                 'submitted_at' => now(),
             ]);
 
+            $passwordReplay->store($wifiChangeRequest, $request->string('password')->toString());
             ApplyWifiConfiguration::dispatch($wifiChangeRequest->id);
 
             return $wifiChangeRequest;
