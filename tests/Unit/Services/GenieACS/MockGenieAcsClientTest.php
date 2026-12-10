@@ -26,6 +26,7 @@ test('retrieves wifi parameters successfully', function () {
     expect($client->getWifiSettings('device-1'))->toBe([
         'ssid' => 'Demo-WiFi',
         'passwordParameter' => 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase',
+        'password' => '',
     ]);
 });
 
@@ -40,7 +41,9 @@ test('accepts a wifi change task', function () {
 
     expect($client->changeWifiSettings('device-1', [
         'ssid' => 'New-WiFi',
+        'ssidParameter' => 'Device.WiFi.SSID.1.SSID',
         'passwordParameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
+        'password' => 'SecretPassword123!',
     ]))->toBe([
         '_id' => 'mock-task-device-1',
         'device' => 'device-1',
