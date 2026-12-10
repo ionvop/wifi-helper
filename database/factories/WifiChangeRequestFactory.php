@@ -56,7 +56,7 @@ class WifiChangeRequestFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => WifiRequestStatus::Failed,
-            'error_message' => 'The mock GenieACS task could not be applied.',
+            'error_message' => 'The Wi-Fi change could not be applied. Please try again.',
             'attempts' => 4,
             'submitted_at' => now()->subMinutes(20),
             'completed_at' => now()->subMinutes(19),
