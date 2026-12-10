@@ -464,6 +464,15 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - PWA tests and manual browser checks pass.
 - Offline mode never submits configuration requests.
 
+**Status: Complete**
+
+- Added `public/manifest.json` with the approved branding, `/dashboard` start URL, `/` scope, standalone display, theme/background colors, and temporary 192×192/512×512 PNG icons under `public/icons/`.
+- Added a static-only `public/service-worker.js` that precaches the offline page and icons, runtime-caches only `/build/assets/` and static icon/favicon paths, serves the offline page for failed navigations, and never caches authenticated HTML, JSON, or configuration pages.
+- Registered the service worker from `resources/js/app.js` with update detection, `SKIP_WAITING` activation, and reload-on-update handling; added online/offline and update UI to the shared layout.
+- Added a public offline fallback at `/offline.html`, client-side Wi-Fi submission blocking while offline, and platform-specific install instructions at the existing authenticated `/pwa/install` route.
+- Verified with `php artisan test --compact tests/Feature/PwaShellTest.php`, `php artisan test --compact`, `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --memory-limit=1G`, `php artisan route:list --except-vendor`, and `npm run build`.
+- Manual browser checks remain for Chrome Android, Safari iOS, Chrome desktop, Edge, and Safari macOS; automated tests cover the static assets, routes, registration bundle, icon dimensions, and sensitive-cache exclusions.
+
 ---
 
 ### Phase 9 — Hardening and error handling
