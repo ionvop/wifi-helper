@@ -10,12 +10,12 @@ interface GenieAcsClient
     public function getDevice(string $deviceId): array;
 
     /**
-     * @return array{ssid: string, passwordParameter: string}
+     * @return array{ssid: string, passwordParameter: string, password?: string}
      */
     public function getWifiSettings(string $deviceId): array;
 
     /**
-     * @param  array{ssid: string, passwordParameter: string}  $parameters
+     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
      * @return array{_id: string, device: string, status: string}
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array;
