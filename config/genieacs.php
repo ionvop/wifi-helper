@@ -42,5 +42,6 @@ return [
     'timeout_seconds' => env('GENIEACS_TASK_TIMEOUT_SECONDS', 60),
     'retry_count' => env('GENIEACS_RETRY_COUNT', 3),
     'retry_intervals_seconds' => [10, 30, 60],
+    'password_replay_ttl_seconds' => env('GENIEACS_PASSWORD_REPLAY_TTL_SECONDS', 120),
 
 ];
