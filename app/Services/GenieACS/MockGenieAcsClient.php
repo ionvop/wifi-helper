@@ -23,6 +23,8 @@ class MockGenieAcsClient implements GenieAcsClient
 
     private string $passwordParameter = 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase';
 
+    private string $appliedPassword = '';
+
     /**
      * @return array{_id: string, _deviceId_: string, serialNumber: string, online: bool}
      */
@@ -47,7 +49,7 @@ class MockGenieAcsClient implements GenieAcsClient
     }
 
     /**
-     * @return array{ssid: string, passwordParameter: string}
+     * @return array{ssid: string, passwordParameter: string, password: string}
      */
     public function getWifiSettings(string $deviceId): array
     {
@@ -71,11 +73,12 @@ class MockGenieAcsClient implements GenieAcsClient
         return [
             'ssid' => $this->ssid,
             'passwordParameter' => $this->passwordParameter,
+            'password' => $this->appliedPassword,
         ];
     }
 
     /**
-     * @param  array{ssid: string, passwordParameter: string}  $parameters
+     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
      * @return array{_id: string, device: string, status: string}
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array
@@ -92,6 +95,7 @@ class MockGenieAcsClient implements GenieAcsClient
 
         $this->ssid = $parameters['ssid'];
         $this->passwordParameter = $parameters['passwordParameter'];
+        $this->appliedPassword = $parameters['password'];
         $this->deviceId = $deviceId;
 
         return [
