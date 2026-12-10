@@ -42,9 +42,15 @@
 
         <x-request-summary :request="$latestRequest">
             <p class="mt-4 text-sm">
-                <a href="{{ route('wifi.requests.status') }}" class="font-medium text-slate-900 underline dark:text-slate-100">
-                    {{ __('View request status') }}
-                </a>
+                @if ($latestRequest === null)
+                    <a href="{{ route('wifi.settings') }}" class="font-medium text-slate-900 underline dark:text-slate-100">
+                        {{ __('Change Wi-Fi settings') }}
+                    </a>
+                @else
+                    <a href="{{ route('wifi.requests.status', $latestRequest) }}" class="font-medium text-slate-900 underline dark:text-slate-100">
+                        {{ __('View request status') }}
+                    </a>
+                @endif
             </p>
         </x-request-summary>
     </div>
