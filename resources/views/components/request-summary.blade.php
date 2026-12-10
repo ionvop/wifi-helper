@@ -1,5 +1,9 @@
 @props(['request'])
 
+@php
+    use App\Enums\WifiRequestStatus;
+@endphp
+
 <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
     <h2 class="text-lg font-semibold">{{ __('Most recent configuration request') }}</h2>
 
@@ -15,7 +19,7 @@
             </div>
             <div>
                 <dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Status') }}</dt>
-                <dd class="mt-1 text-sm font-medium">{{ $request->status->value }}</dd>
+                <dd class="mt-1 text-sm font-medium">{{ $request->status->label() }}</dd>
             </div>
             <div>
                 <dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Submitted') }}</dt>
