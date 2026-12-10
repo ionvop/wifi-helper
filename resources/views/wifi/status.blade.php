@@ -12,9 +12,21 @@
             </div>
         @endif
 
-        <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            {{ __('Live request status will be available in a later phase.') }}
-        </p>
+        @if ($wifiChangeRequest === null)
+            <p class="mt-6 text-sm text-slate-600 dark:text-slate-400" role="status">
+                {{ __('No configuration requests yet.') }}
+            </p>
+            <p class="mt-6 text-sm">
+                <a href="{{ route('wifi.settings') }}" class="font-medium text-slate-900 underline dark:text-slate-100">{{ __('Change Wi-Fi settings') }}</a>
+            </p>
+        @else
+            <livewire:request-status-poller :wifi-change-request-id="$wifiChangeRequest->id" />
+
+            <p class="mt-6 text-sm">
+                <a href="{{ route('wifi.requests.history') }}" class="font-medium text-slate-900 underline dark:text-slate-100">{{ __('View configuration history') }}</a>
+            </p>
+        @endif
+
         <p class="mt-6 text-sm">
             <a href="{{ route('dashboard') }}" class="font-medium text-slate-900 underline dark:text-slate-100">{{ __('Back to dashboard') }}</a>
         </p>
