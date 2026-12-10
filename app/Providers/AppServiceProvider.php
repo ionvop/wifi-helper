@@ -5,8 +5,11 @@ namespace App\Providers;
 use App\Services\GenieACS\Contracts\GenieAcsClient;
 use App\Services\GenieACS\MockGenieAcsClient;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -32,6 +35,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('login', function (Request $request): Limit {
+            $identity = $request->input('identity');
+            $key = is_string($identity) ? mb_strtolower(trim($identity)) : '';
+
+            return Limit::perMinute(5)->by($key.'|'.$request->ip());
+        });
+
         $this->configureDefaults();
     }
 
