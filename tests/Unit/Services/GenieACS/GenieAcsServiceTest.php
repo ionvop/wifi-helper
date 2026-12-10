@@ -30,6 +30,7 @@ test('normalizes sparse device and wifi payloads', function () {
         'ssid' => 'Home-WiFi',
         'ssidParameter' => null,
         'passwordParameter' => null,
+        'password' => null,
     ]);
 });
 
