@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\GenieACS\Contracts\GenieAcsClient;
+use App\Services\GenieACS\MockGenieAcsClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +17,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(GenieAcsClient::class, function (): GenieAcsClient {
+            $driver = config('genieacs.driver');
+
+            return match ($driver) {
+                'mock' => new MockGenieAcsClient,
+                default => throw new \InvalidArgumentException("Unsupported GenieACS driver: {$driver}"),
+            };
+        });
     }
 
     /**
