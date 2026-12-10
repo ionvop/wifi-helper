@@ -366,6 +366,13 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - Status values reflect actual execution state, not just task acceptance.
 - No job or log contains a plaintext Wi-Fi password.
 
+**Status: Complete**
+
+- `ApplyWifiConfiguration` submits SSID and password through the GenieACS contract, stores the task ID, moves the request to `Processing`, and dispatches `MonitorGenieAcsTask`.
+- `MonitorGenieAcsTask` polls with bounded retries, verifies the applied SSID before `Successful`, and sets `completed_at` only on terminal states.
+- Password replay uses an encrypted, short-lived database field that is deleted after submission or on terminal status; jobs receive only the request ID.
+- Cancellation is supported by the status engine; no customer-facing cancellation endpoint was added in this phase.
+
 ---
 
 ### Phase 7 — Request status and history
@@ -528,7 +535,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - `QUEUE_CONNECTION=database`
    - GenieACS driver and credentials
 2. Run migrations and seed required router parameter mappings.
-3. Start and monitor queue workers.
+3. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=60`; use a process supervisor in production.
 4. Configure scheduled tasks if periodic cleanup or monitoring is used.
 5. Configure backups for the SQLite database and uploaded assets.
 6. Configure HTTPS, domain, and PWA asset serving.
