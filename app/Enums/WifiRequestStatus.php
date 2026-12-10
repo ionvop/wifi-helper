@@ -21,4 +21,19 @@ enum WifiRequestStatus: string
             self::Successful, self::Failed, self::TimedOut, self::Cancelled => false,
         };
     }
+
+    /**
+     * Get the customer-facing label for the status.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Pending => 'Pending',
+            self::Processing => 'Processing',
+            self::Successful => 'Successful',
+            self::Failed => 'Failed',
+            self::TimedOut => 'Timed out',
+            self::Cancelled => 'Cancelled',
+        };
+    }
 }
