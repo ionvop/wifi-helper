@@ -23,7 +23,10 @@ class GenieAcsApiClient implements GenieAcsClient
         return $this->request()->post('/tasks', [
             'device' => $deviceId,
             'name' => 'setParameterValues',
-            'parameterValues' => $parameters,
+            'parameterValues' => [
+                ['name' => $parameters['ssidParameter'], 'value' => $parameters['ssid']],
+                ['name' => $parameters['passwordParameter'], 'value' => $parameters['password']],
+            ],
         ])->throw()->json();
     }
 
