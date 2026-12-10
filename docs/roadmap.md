@@ -224,6 +224,10 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Goal:** Let customers submit new SSID/password values with clear validation and confirmation.
 
+**Status:** Complete — implemented and verified on 2026-12-10.
+
+**Completion note:** Verified with `php artisan test --compact tests/Feature/WifiSettingsTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The combined settings form validates SSID/password values, requires confirmation, enforces router mapping and duplicate/idempotency checks, creates a pending request, dispatches a request-ID-only job, and redirects with a flash message. The submitted Wi-Fi password is never stored, logged, or returned.
+
 **Steps**
 
 1. Implement `WifiController` for the single combined settings page and submission endpoint; separate 2.4 GHz and 5 GHz forms are out of scope for the first release.
