@@ -410,6 +410,15 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - Status and history tests pass.
 - Customers can retrieve request state after navigating away or reopening the app.
 
+**Status: Complete**
+
+- `RequestStatusController` resolves a specific request by ID or falls back to the customer's latest request, with ownership-scoped queries that return 404 for foreign IDs.
+- The status page shows request ID, status, submitted time, requested SSID, and customer-safe error messages; a Livewire SFC polls every 3 seconds only while the request is active.
+- `HistoryController` returns ownership-scoped, newest-first, paginated history with request time, SSID, status, and completion time.
+- Status and history queries select explicit safe columns, excluding encrypted password replay fields from views and responses; no new API endpoint was added.
+- The dashboard links directly to the most recent request, and the request summary uses human-readable status labels.
+- Verified with `php artisan test --compact tests/Feature/RequestStatusTest.php tests/Feature/RequestHistoryTest.php tests/Feature/WifiSettingsTest.php tests/Feature/DashboardTest.php`, `php artisan test --compact`, `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --memory-limit=1G`, and `php artisan route:list --except-vendor`.
+
 ---
 
 ### Phase 8 — PWA shell
