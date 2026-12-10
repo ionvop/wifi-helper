@@ -2,7 +2,7 @@
 
 **Document ID:** ROADMAP-ISP-WIFI-001  
 **Version:** 1.0  
-**Status:** Draft  
+**Status:** Draft — Phase 0 decisions recorded
 **Source:** `docs/proposal.md` (SRS-ISP-WIFI-001)  
 **Last updated:** 2026-12-10
 
@@ -20,7 +20,7 @@ The roadmap is written against the current repository baseline:
 - SQLite is the configured database; the default `jobs` table already exists for the database queue driver.
 - Only the default `users` migration and a placeholder `welcome` route exist today.
 
-The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a Blade-first customer UI and treats Livewire/Blaze as optional for reactive pieces such as request-status polling. Do not add new dependencies without approval.
+The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Blade-first customer UI with Livewire/Blaze for status polling and form state. Do not add new dependencies without approval.
 
 ---
 
@@ -41,7 +41,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 | Phase | Name | Main outcome | Exit criteria |
 |---:|---|---|---|
-| 0 | Discovery and decisions | Resolve blocking product/technical choices | Open questions answered and recorded |
+| 0 | Discovery and decisions | Decisions recorded | No blocking decision remains before Phase 3; Phase 10 blockers listed |
 | 1 | Foundation and data model | Domain schema, models, enums, factories | Migrations, models, and seed data tested |
 | 2 | Authentication and account status | Customer login/logout/session flow | Auth and unauthorized-access tests pass |
 | 3 | Dashboard and router information | Customer overview and assigned router display | Dashboard/router tests pass |
@@ -62,26 +62,21 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 **Goal:** Remove ambiguity before schema and UI work begins.
 
-**Steps**
+**Status:** Complete — decisions recorded in this roadmap on 2026-12-10.
 
-1. Review `docs/proposal.md` with the client/product owner and confirm the initial release scope.
-2. Decide the authentication source:
-   - Local application `users` table with ISP-provisioned credentials, or
-   - External ISP authentication service integration.
-3. Decide the frontend interaction model:
-   - Blade + Alpine.js only, or
-   - Blade with Livewire/Blaze for status polling and form state.
-4. Confirm whether the first release uses one combined Wi-Fi configuration or separate 2.4 GHz and 5 GHz forms.
-5. Request the GenieACS details listed in SRS section 11: version, NBI URL/port, auth method, credentials, network path, and test router.
-6. Confirm router manufacturers, models, firmware versions, TR-069/TR-181 data models, and Wi-Fi parameter paths.
-7. Define concrete business values for:
-   - Maximum requests per customer per period.
-   - Cooldown between requests.
-   - Task timeout.
-   - Retry count and intervals.
-   - Account statuses eligible for Wi-Fi changes.
-8. Confirm branding assets for the PWA: name, short name, colors, and icons.
-9. Record decisions in this roadmap or a separate approved decision log only if requested.
+**Decision record**
+
+| # | Decision area | Recorded decision |
+|---:|---|---|
+| 1 | Initial release scope | Approved as documented in `docs/proposal.md`: customer authentication, dashboard, account and router information, current SSID retrieval, SSID/password change requests, request status/history, PWA support, and mock GenieACS integration. Full router administration, firmware updates, router reboot, and separate-band configuration remain out of scope. |
+| 2 | Authentication source | Local application `users` table with ISP-provisioned credentials and Laravel session authentication. External ISP authentication service integration is out of scope for the first release. |
+| 3 | Frontend interaction model | Blade-first UI with Tailwind CSS and Livewire/Blaze for status polling and form state. Do not add an Alpine.js dependency without separate approval. |
+| 4 | Wi-Fi bands | One combined SSID/password configuration for the first release. Separate 2.4 GHz and 5 GHz forms remain a future enhancement. |
+| 5 | GenieACS details | Version, NBI URL/port, authentication method, credentials, network path, and test router are not yet supplied. These are Phase 10 blockers only; Phases 1–9 proceed with the mock driver. |
+| 6 | Router details | Manufacturers, models, firmware versions, TR-069/TR-181 data models, and Wi-Fi parameter paths are not yet supplied. These are Phase 10 blockers only; Phases 1–9 use configurable mappings and mock data. |
+| 7 | Business values | Maximum 5 requests per customer per rolling 60-minute period; 10-minute cooldown between accepted requests; 60-second task timeout; 3 retries after the initial attempt at 10s, 30s, and 60s; only `Active` accounts are eligible for Wi-Fi changes. |
+| 8 | PWA branding | Name `ISP Wi-Fi Helper`; short name `Wi-Fi Helper`; theme color `#0f172a`; background color `#ffffff`; reuse existing Laravel icons temporarily until branded assets are supplied. |
+| 9 | Decision record location | Decisions are recorded in this roadmap only. No separate decision log was requested, and `docs/proposal.md` remains unchanged. |
 
 **Exit criteria**
 
@@ -118,7 +113,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 5. Add enums:
    - `WifiRequestStatus`: `Pending`, `Processing`, `Successful`, `Failed`, `TimedOut`, `Cancelled`.
    - `RouterStatus`: at minimum `Online`, `Offline`, `Unknown`.
-   - `AccountStatus`: at minimum `Active`, `Suspended`, `Inactive`.
+   - `AccountStatus`: `Active`, `Suspended`, `Inactive`; only `Active` accounts are eligible for Wi-Fi changes.
 6. Add Eloquent models with explicit casts, relationships, and PHPDoc generics for Larastan:
    - `User` has many `Router` and `WifiChangeRequest`.
    - `Router` belongs to `User` and has many `WifiChangeRequest`.
@@ -150,11 +145,11 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 1. Add named routes for login, logout, and the authenticated dashboard area.
 2. Implement `LoginRequest` with validation and rate limiting.
-3. Implement `AuthController` using Laravel's session authentication:
+3. Implement `AuthController` using Laravel session authentication against the local `users` table with ISP-provisioned credentials:
    - `create()` shows the login form.
    - `store()` validates, authenticates, regenerates the session, and redirects to the dashboard.
    - `destroy()` logs out and invalidates the session.
-4. Add middleware or an account-status guard that rejects suspended/inactive users and logs them out where appropriate.
+4. Add middleware or an account-status guard that allows only `Active` accounts and rejects suspended/inactive users, logging them out where appropriate.
 5. Protect all customer routes with `auth` plus the account-status guard.
 6. Build the login Blade view with Tailwind styling and field-specific validation errors.
 7. Configure session cookie attributes for production: `Secure`, `HttpOnly`, and `SameSite=Lax` or `Strict`.
@@ -219,13 +214,13 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 **Steps**
 
-1. Implement `WifiController` for the settings page and submission endpoint.
+1. Implement `WifiController` for the single combined settings page and submission endpoint; separate 2.4 GHz and 5 GHz forms are out of scope for the first release.
 2. Implement `ChangeWifiRequest` with validation for:
    - Required SSID and password.
    - SSID length and allowed characters.
    - Password length and allowed characters.
    - Router-specific restrictions from `RouterParameterMapping` where applicable.
-3. Add a password visibility toggle using Alpine.js or a small Livewire component.
+3. Add a password visibility toggle using a small Livewire component.
 4. Add a confirmation step warning that connected devices may be disconnected.
 5. Prevent duplicate submissions while an identical request is active:
    - Check for an active request for the same router/customer/SSID.
@@ -257,10 +252,11 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 **Steps**
 
 1. Add `config/genieacs.php` with:
-   - `driver` (`mock` or `api`)
+   - `driver` (`mock` or `api`; `mock` is the default for development and CI)
    - `base_url`, `nbi_port`, `username`, `password`
    - `connect_timeout`, `timeout`
-   - `retry` and `timeout` policy values
+   - `timeout_seconds` defaulting to 60
+   - `retry_count` defaulting to 3 and `retry_intervals_seconds` defaulting to `[10, 30, 60]`
 2. Define `App\Services\GenieACS\Contracts\GenieAcsClient` with:
    - `getDevice(string $deviceId): array`
    - `getWifiSettings(string $deviceId): array`
@@ -326,7 +322,8 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 4. Add controlled retry behavior:
    - Track `attempts`.
-   - Use configurable retry intervals.
+   - Use the configured 10s, 30s, and 60s retry intervals, with at most 3 retries after the initial attempt.
+   - Enforce the configured 60-second task timeout.
    - Check existing task state before retrying uncertain operations.
    - Never retry indefinitely.
 5. Add encrypted, short-lived retry storage only if password replay is required; delete it on terminal status.
@@ -363,9 +360,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
    - Submitted time.
    - Requested SSID.
    - Customer-safe error message when failed.
-2. Add optional automatic refresh while a request is active:
-   - Alpine.js `fetch()` polling, or
-   - Livewire polling if selected in Phase 0.
+2. Add automatic refresh while a request is active using Livewire polling.
 3. Add `HistoryController` and paginated history page showing:
    - Request date/time.
    - Requested SSID.
@@ -397,11 +392,14 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 **Steps**
 
 1. Add `public/manifest.json` with:
-   - `name`, `short_name`, `start_url`, `scope`
+   - `name`: `ISP Wi-Fi Helper`
+   - `short_name`: `Wi-Fi Helper`
+   - `start_url`, `scope`
    - `display: standalone`
-   - `theme_color`, `background_color`
+   - `theme_color`: `#0f172a`
+   - `background_color`: `#ffffff`
    - Icons in required sizes.
-2. Add icon assets under `public/images/` or `public/icons/`.
+2. Reuse the existing Laravel icons temporarily; replace them under `public/images/` or `public/icons/` when branded assets are supplied.
 3. Add `public/service-worker.js` to cache only static assets:
    - CSS, JS, icons, and the offline page.
    - Do not cache authenticated HTML, JSON responses, or configuration pages.
@@ -438,7 +436,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 **Steps**
 
-1. Add rate limiting for login and Wi-Fi submission routes.
+1. Add rate limiting for login and Wi-Fi submission routes: at most 5 Wi-Fi requests per customer per rolling 60-minute period, with a 10-minute cooldown between accepted requests.
 2. Add generic error pages for 403, 404, 419, 500, and offline states.
 3. Ensure validation errors are field-specific and safe.
 4. Ensure GenieACS failures log technical detail server-side but show generic customer messages.
@@ -470,7 +468,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. This roadmap keeps a 
 
 **Steps**
 
-1. Confirm all Phase 0 client inputs are available.
+1. Confirm all Phase 0 client inputs are available: GenieACS version, NBI URL/port, authentication method, credentials, network path, and test router; router manufacturers, models, firmware versions, TR-069/TR-181 data models, and Wi-Fi parameter paths.
 2. Configure `GENIEACS_DRIVER=api` and environment values for base URL, port, and credentials.
 3. Verify NBI connectivity from the application server, not from the browser.
 4. Retrieve a known test router by device ID.
@@ -592,7 +590,7 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 | 8 Error scenarios | Expected error behavior | Phase 9 |
 | 9 Testing | Unit, feature, PWA, mock, real integration | All phases |
 | 10 Deployment | Environment, workers, HTTPS, backups | Phase 11 |
-| 11 Client dependencies | GenieACS/router/customer inputs | Phase 0 / Phase 10 |
+| 11 Client dependencies | GenieACS/router/customer inputs | Phase 0 decisions; Phase 10 inputs |
 | 12 Out of scope | Excluded features | Guardrail throughout |
 | 14 Acceptance criteria | Final sign-off | Phase 11 |
 
@@ -618,7 +616,7 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 
 | Risk / guardrail | Mitigation |
 |---|---|
-| Proposal says Blade/Alpine; starter kit includes Livewire/Blaze | Decide in Phase 0; keep Blade-first and use Livewire only where it adds value |
+| Proposal says Blade/Alpine; starter kit includes Livewire/Blaze | Phase 0 decision: keep Blade-first and use Livewire/Blaze for status polling and form state |
 | GenieACS access delayed | Mock driver unblocks Phases 1–9; real integration is isolated in Phase 10 |
 | Unknown router parameter paths | Configurable `router_parameter_mappings` table and client input gate |
 | Duplicate configuration tasks | Idempotency key, active-request check, job-level task-state check |
