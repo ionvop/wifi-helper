@@ -3,9 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\Router;
-use App\Models\RouterParameterMapping;
 use App\Models\User;
 use App\Models\WifiChangeRequest;
+use App\Services\RouterService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -68,11 +68,7 @@ class ChangeWifiRequest extends FormRequest
                 $router = Router::forUser($user)
                     ->findOrFail($this->integer('router_id'));
 
-                $mapping = RouterParameterMapping::forDevice(
-                    $router->manufacturer ?? '',
-                    $router->model ?? '',
-                    $router->firmware_version,
-                )->first();
+                $mapping = app(RouterService::class)->resolveMapping($router);
 
                 if ($mapping === null) {
                     $validator->errors()->add(
