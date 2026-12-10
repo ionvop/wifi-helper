@@ -3,13 +3,15 @@
 @section('title', __('Dashboard').' - '.config('app.name', 'Laravel'))
 
 @section('content')
-    <div class="mx-auto w-full max-w-4xl">
-        <h1 class="text-3xl font-semibold tracking-tight">{{ __('Dashboard') }}</h1>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            {{ __('Welcome back, :name.', ['name' => $user->name]) }}
-        </p>
+    <div class="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <div>
+            <h1 class="text-3xl font-semibold tracking-tight">{{ __('Dashboard') }}</h1>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                {{ __('Welcome back, :name.', ['name' => $user->name]) }}
+            </p>
+        </div>
 
-        <section class="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <section class="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <h2 class="text-lg font-semibold">{{ __('Account') }}</h2>
             <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -23,8 +25,27 @@
             </dl>
         </section>
 
-        <p class="mt-6 text-sm text-slate-500 dark:text-slate-400">
-            {{ __('Router details and Wi-Fi settings will appear here in the next phase.') }}
-        </p>
+        @if ($router === null)
+            <section class="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900" role="status">
+                <h2 class="text-lg font-semibold">{{ __('No router assigned') }}</h2>
+                <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                    {{ __('We could not find a router assigned to your account. Please contact your ISP for assistance.') }}
+                </p>
+            </section>
+        @else
+            <x-router-details :router="$router" :ssid="$ssid" :ssid-unavailable="$ssidUnavailable">
+                <a href="{{ route('router.show', $router) }}" class="mt-4 inline-flex rounded-md bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white">
+                    {{ __('View router details') }}
+                </a>
+            </x-router-details>
+        @endif
+
+        <x-request-summary :request="$latestRequest">
+            <p class="mt-4 text-sm">
+                <a href="{{ route('wifi.requests.status') }}" class="font-medium text-slate-900 underline dark:text-slate-100">
+                    {{ __('View request status') }}
+                </a>
+            </p>
+        </x-request-summary>
     </div>
 @endsection
