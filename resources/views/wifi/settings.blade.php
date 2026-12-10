@@ -22,8 +22,16 @@
                 {{ __('A router must be assigned to your account before Wi-Fi settings can be changed.') }}
             </p>
         @else
-            <form class="mt-8 flex flex-col gap-6" method="POST" action="{{ route('wifi.settings.store') }}">
+            <form class="mt-8 flex flex-col gap-6" method="POST" action="{{ route('wifi.settings.store') }}" data-block-offline>
                 @csrf
+                <p
+                    data-pwa-offline-warning
+                    hidden
+                    class="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                    role="status"
+                >
+                    {{ __('You are offline. Wi-Fi changes cannot be submitted until the connection returns.') }}
+                </p>
                 <input type="hidden" name="router_id" value="{{ $router->id }}">
                 <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
 
