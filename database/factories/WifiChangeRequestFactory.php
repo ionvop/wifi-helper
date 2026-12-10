@@ -27,6 +27,8 @@ class WifiChangeRequestFactory extends Factory
             'requested_ssid' => 'Demo-WiFi-'.fake()->numerify('##'),
             'status' => WifiRequestStatus::Pending,
             'error_message' => null,
+            'wifi_password_encrypted' => null,
+            'wifi_password_expires_at' => null,
             'attempts' => 0,
             'idempotency_key' => null,
             'submitted_at' => null,
@@ -71,6 +73,33 @@ class WifiChangeRequestFactory extends Factory
             'attempts' => 0,
             'submitted_at' => null,
             'completed_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the request is being processed.
+     */
+    public function processing(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => WifiRequestStatus::Processing,
+            'attempts' => 1,
+            'submitted_at' => now()->subSeconds(10),
+            'completed_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the request timed out.
+     */
+    public function timedOut(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => WifiRequestStatus::TimedOut,
+            'error_message' => 'The Wi-Fi change took too long. Please try again.',
+            'attempts' => 4,
+            'submitted_at' => now()->subMinutes(2),
+            'completed_at' => now()->subMinutes(1),
         ]);
     }
 }
