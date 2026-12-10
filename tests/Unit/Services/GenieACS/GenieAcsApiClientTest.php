@@ -50,7 +50,9 @@ test('submits a wifi change task', function () {
 
     $result = (new GenieAcsApiClient)->changeWifiSettings('device-1', [
         'ssid' => 'New-WiFi',
+        'ssidParameter' => 'Device.WiFi.SSID.1.SSID',
         'passwordParameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
+        'password' => 'SecretPassword123!',
     ]);
 
     expect($result['_id'])->toBe('task-1');
@@ -59,7 +61,8 @@ test('submits a wifi change task', function () {
             && $request->url() === 'https://acs.example.com:7557/tasks'
             && $request['device'] === 'device-1'
             && $request['name'] === 'setParameterValues'
-            && $request['parameterValues']['ssid'] === 'New-WiFi';
+            && $request['parameterValues'][0] === ['name' => 'Device.WiFi.SSID.1.SSID', 'value' => 'New-WiFi']
+            && $request['parameterValues'][1] === ['name' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase', 'value' => 'SecretPassword123!'];
     });
 });
 
