@@ -1,0 +1,199 @@
+<?php
+
+use App\Enums\WifiRequestStatus;
+use App\Jobs\ApplyWifiConfiguration;
+use App\Models\Router;
+use App\Models\RouterParameterMapping;
+use App\Models\User;
+use App\Models\WifiChangeRequest;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+
+function wifiSettingsPayload(Router $router, array $overrides = []): array
+{
+    return array_merge([
+        'router_id' => $router->id,
+        'ssid' => 'New-Home-WiFi',
+        'password' => 'VerySecretWifiPassword123!',
+        'idempotency_key' => (string) Str::uuid(),
+        'confirmed' => '1',
+    ], $overrides);
+}
+
+function wifiSettingsUserWithRouter(): array
+{
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    RouterParameterMapping::factory()->create([
+        'manufacturer' => $router->manufacturer,
+        'model' => $router->model,
+        'firmware_version' => $router->firmware_version,
+    ]);
+
+    return [$user, $router];
+}
+
+test('settings page renders the combined form for an active customer', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+
+    $this->actingAs($user)
+        ->get(route('wifi.settings'))
+        ->assertOk()
+        ->assertSee('Wi-Fi settings')
+        ->assertSee('New Wi-Fi name')
+        ->assertSee('New Wi-Fi password')
+        ->assertSee('connected devices may be disconnected')
+        ->assertSee((string) $router->id);
+});
+
+test('valid submission creates a pending request and dispatches the job', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $payload = wifiSettingsPayload($router);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), $payload)
+        ->assertRedirect(route('wifi.requests.status'))
+        ->assertSessionHas('status', __('Your Wi-Fi change request has been accepted.'));
+
+    $request = WifiChangeRequest::sole();
+
+    expect($request->user_id)->toBe($user->id)
+        ->and($request->router_id)->toBe($router->id)
+        ->and($request->requested_ssid)->toBe('New-Home-WiFi')
+        ->and($request->status)->toBe(WifiRequestStatus::Pending)
+        ->and($request->idempotency_key)->toBe($payload['idempotency_key'])
+        ->and($request->submitted_at)->not->toBeNull();
+
+    Bus::assertDispatched(ApplyWifiConfiguration::class, function (ApplyWifiConfiguration $job) use ($request): bool {
+        return $job->wifiChangeRequestId === $request->id;
+    });
+});
+
+test('invalid ssid and password return field specific errors', function (string $field, mixed $value) {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, [$field => $value]))
+        ->assertSessionHasErrors([$field]);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+})->with([
+    'ssid' => ['ssid', 'invalid@ssid'],
+    'password' => ['password', 'short'],
+]);
+
+test('confirmation is required before final submission', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $payload = wifiSettingsPayload($router);
+    unset($payload['confirmed']);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), $payload)
+        ->assertSessionHasErrors(['confirmed']);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('duplicate active submission for the same router customer and ssid is rejected', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    WifiChangeRequest::factory()->recycle($user, $router)->pending()->create([
+        'requested_ssid' => 'New-Home-WiFi',
+    ]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertSessionHasErrors(['ssid']);
+
+    expect(WifiChangeRequest::count())->toBe(1);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('duplicate idempotency key is rejected', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    $key = (string) Str::uuid();
+    WifiChangeRequest::factory()->recycle($user, $router)->create([
+        'idempotency_key' => $key,
+    ]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, ['idempotency_key' => $key]))
+        ->assertSessionHasErrors(['idempotency_key']);
+
+    expect(WifiChangeRequest::count())->toBe(1);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('submission for another customers router returns not found', function () {
+    [$user] = wifiSettingsUserWithRouter();
+    [, $otherRouter] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($otherRouter))
+        ->assertNotFound();
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('submission is rejected when the router has no enabled mapping', function () {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create([
+        'manufacturer' => 'UnsupportedBrand',
+        'model' => 'UNKNOWN',
+    ]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertSessionHasErrors(['router_id']);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('password is absent from response html json logs and database', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    $password = 'NeverEchoThisPassword123!';
+    Bus::fake([ApplyWifiConfiguration::class]);
+    Log::shouldReceive('info')->never();
+
+    $getResponse = $this->actingAs($user)->get(route('wifi.settings'));
+    $postResponse = $this->actingAs($user)->post(route('wifi.settings.store'), wifiSettingsPayload($router, [
+        'password' => $password,
+    ]));
+    $jsonResponse = $this->actingAs($user)->postJson(route('wifi.settings.store'), wifiSettingsPayload($router, [
+        'password' => $password,
+    ]));
+
+    expect($getResponse->getContent())->not->toContain($password)
+        ->and($postResponse->getContent())->not->toContain($password)
+        ->and($jsonResponse->getContent())->not->toContain($password)
+        ->and(DB::table('wifi_change_requests')->get()->toArray())->not->toContain($password)
+        ->and(DB::table('jobs')->get()->toArray())->not->toContain($password)
+        ->and(Schema::getColumnListing('wifi_change_requests'))->not->toContain('password')
+        ->not->toContain('wifi_password');
+});
+
+test('password toggle starts hidden and toggles without storing a password', function () {
+    Livewire::test('password-toggle')
+        ->assertSet('showPassword', false)
+        ->assertSeeHtml('type="password"')
+        ->call('togglePassword')
+        ->assertSet('showPassword', true)
+        ->assertSeeHtml('type="text"')
+        ->assertDontSeeHtml('VerySecretWifiPassword123!');
+});
