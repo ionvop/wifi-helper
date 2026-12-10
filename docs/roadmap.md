@@ -183,6 +183,10 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Goal:** Give customers a useful overview of their account, router, and current Wi-Fi SSID.
 
+**Status:** Complete — implemented and verified on 2026-12-10.
+
+**Completion note:** Verified with `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/RouterTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The dashboard and router page resolve routers through ownership-scoped queries, display mock-client SSID data with customer-safe failure messages, and include navigation to later-phase placeholder pages.
+
 **Steps**
 
 1. Implement `DashboardController` and `RouterController` with eager-loaded relationships to avoid N+1 queries.
