@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\GenieACS\Contracts\GenieAcsClient;
+use App\Services\GenieACS\GenieAcsApiClient;
 use App\Services\GenieACS\MockGenieAcsClient;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
 
             return match ($driver) {
                 'mock' => new MockGenieAcsClient,
+                'api' => new GenieAcsApiClient,
                 default => throw new \InvalidArgumentException("Unsupported GenieACS driver: {$driver}"),
             };
         });
