@@ -7,8 +7,8 @@ return [
     | Default GenieACS Driver
     |--------------------------------------------------------------------------
     |
-    | Only the mock driver is implemented in Phase 1. The API driver remains
-    | Phase 5 work.
+    | The mock driver is the default for development and CI. The API driver
+    | is selected with GENIEACS_DRIVER=api once NBI access is available.
     |
     */
 
