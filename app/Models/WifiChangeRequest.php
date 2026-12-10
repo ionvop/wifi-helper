@@ -20,6 +20,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $requested_ssid
  * @property WifiRequestStatus $status
  * @property string|null $error_message
+ * @property string|null $wifi_password_encrypted
+ * @property Carbon|null $wifi_password_expires_at
  * @property int $attempts
  * @property string|null $idempotency_key
  * @property Carbon|null $submitted_at
@@ -29,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property-read Router $router
  * @property-read User $user
  */
-#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'attempts', 'idempotency_key', 'submitted_at', 'completed_at'])]
+#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'wifi_password_encrypted', 'wifi_password_expires_at', 'attempts', 'idempotency_key', 'submitted_at', 'completed_at'])]
 class WifiChangeRequest extends Model
 {
     /** @use HasFactory<WifiChangeRequestFactory> */
@@ -44,6 +46,8 @@ class WifiChangeRequest extends Model
     {
         return [
             'status' => WifiRequestStatus::class,
+            'wifi_password_encrypted' => 'encrypted',
+            'wifi_password_expires_at' => 'datetime',
             'attempts' => 'integer',
             'submitted_at' => 'datetime',
             'completed_at' => 'datetime',
