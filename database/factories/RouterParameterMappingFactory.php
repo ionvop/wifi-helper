@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Router;
 use App\Models\RouterParameterMapping;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -26,6 +27,18 @@ class RouterParameterMappingFactory extends Factory
             'password_parameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
             'enabled' => true,
         ];
+    }
+
+    /**
+     * Match the manufacturer, model, and firmware of a router.
+     */
+    public function forDevice(Router $router): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'manufacturer' => $router->manufacturer,
+            'model' => $router->model,
+            'firmware_version' => $router->firmware_version,
+        ]);
     }
 
     /**
