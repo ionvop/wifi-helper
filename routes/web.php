@@ -11,6 +11,35 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
+Route::get('/manifest.json', function () {
+    $contents = file_get_contents(public_path('manifest.json'));
+
+    abort_if($contents === false, 404);
+
+    return response($contents, 200, ['Content-Type' => 'application/json']);
+})->name('pwa.manifest');
+
+Route::get('/service-worker.js', function () {
+    $contents = file_get_contents(public_path('service-worker.js'));
+
+    abort_if($contents === false, 404);
+
+    return response($contents, 200, [
+        'Content-Type' => 'application/javascript',
+        'Service-Worker-Allowed' => '/',
+    ]);
+})->name('pwa.service-worker');
+
+Route::view('/offline.html', 'offline')->name('pwa.offline');
+
+Route::get('/icons/{icon}', function (string $icon) {
+    $matches = preg_match('/^icon-(?:192|512)\.png$/', $icon);
+
+    abort_if($matches !== 1, 404);
+
+    return response()->file(public_path('icons/'.$icon));
+})->where('icon', 'icon-(?:192|512)\.png')->name('pwa.icon');
+
 Route::controller(AuthController::class)->group(function (): void {
     Route::get('/login', 'create')->name('login');
     Route::post('/login', 'store')->middleware('throttle:login');
