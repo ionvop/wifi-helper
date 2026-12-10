@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Router;
-use App\Services\GenieACS\Contracts\GenieAcsClient;
+use App\Services\GenieACS\GenieAcsService;
 use Throwable;
 
 class RouterInformationService
@@ -26,7 +26,7 @@ class RouterInformationService
             $settings = $this->genieacs->getWifiSettings($deviceId);
             $ssid = $settings['ssid'];
 
-            if (trim($ssid) === '') {
+            if ($ssid === null || trim($ssid) === '') {
                 return [
                     'ssid' => null,
                     'unavailableMessage' => __('The current Wi-Fi name is not available right now.'),
@@ -45,5 +45,5 @@ class RouterInformationService
         }
     }
 
-    public function __construct(private readonly GenieAcsClient $genieacs) {}
+    public function __construct(private readonly GenieAcsService $genieacs) {}
 }
