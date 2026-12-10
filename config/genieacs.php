@@ -1,0 +1,46 @@
+<?php
+
+return [
+
+    /*
+    |--------------------------------------------------------------------------
+    | Default GenieACS Driver
+    |--------------------------------------------------------------------------
+    |
+    | Only the mock driver is implemented in Phase 1. The API driver remains
+    | Phase 5 work.
+    |
+    */
+
+    'driver' => env('GENIEACS_DRIVER', 'mock'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | GenieACS NBI Connection
+    |--------------------------------------------------------------------------
+    |
+    | Real API credentials and endpoints are supplied in Phase 10.
+    |
+    */
+
+    'base_url' => env('GENIEACS_BASE_URL', 'http://127.0.0.1'),
+    'nbi_port' => env('GENIEACS_NBI_PORT', 7557),
+    'username' => env('GENIEACS_USERNAME'),
+    'password' => env('GENIEACS_PASSWORD'),
+    'connect_timeout' => env('GENIEACS_CONNECT_TIMEOUT', 10),
+    'timeout' => env('GENIEACS_TIMEOUT', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Task Timing
+    |--------------------------------------------------------------------------
+    |
+    | Business values recorded in the Phase 0 decision record.
+    |
+    */
+
+    'timeout_seconds' => env('GENIEACS_TASK_TIMEOUT_SECONDS', 60),
+    'retry_count' => env('GENIEACS_RETRY_COUNT', 3),
+    'retry_intervals_seconds' => [10, 30, 60],
+
+];
