@@ -6,6 +6,8 @@ use App\Models\Router;
 use App\Models\RouterParameterMapping;
 use App\Models\User;
 use App\Models\WifiChangeRequest;
+use App\Services\GenieACS\Contracts\GenieAcsClient;
+use App\Services\GenieACS\MockGenieAcsClient;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -185,7 +187,32 @@ test('password is absent from response html json logs and database', function ()
         ->and(DB::table('wifi_change_requests')->get()->toArray())->not->toContain($password)
         ->and(DB::table('jobs')->get()->toArray())->not->toContain($password)
         ->and(Schema::getColumnListing('wifi_change_requests'))->not->toContain('password')
-        ->not->toContain('wifi_password');
+        ->and(Schema::getColumnListing('wifi_change_requests'))->toContain('wifi_password_encrypted');
+});
+
+test('end to end mock submission reaches verified success', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    $password = 'EndToEndPassword123!';
+    $client = (new MockGenieAcsClient)->withTaskStatus('done');
+    $this->app->instance(GenieAcsClient::class, $client);
+    Log::spy();
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, [
+            'ssid' => 'Verified-WiFi',
+            'password' => $password,
+        ]))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    $request = WifiChangeRequest::latestFirst()->firstOrFail();
+    expect($request->status)->toBe(WifiRequestStatus::Successful)
+        ->and($request->requested_ssid)->toBe('Verified-WiFi')
+        ->and($request->completed_at)->not->toBeNull()
+        ->and($request->wifi_password_encrypted)->toBeNull();
+
+    $database = DB::table('wifi_change_requests')->first();
+    expect(json_encode($database))->not->toContain($password);
+    Log::shouldNotHaveReceived('error');
 });
 
 test('password toggle starts hidden and toggles without storing a password', function () {
