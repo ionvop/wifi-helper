@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\WifiRequestStatus;
+use App\Exceptions\GenieAcsException;
 use App\Jobs\ApplyWifiConfiguration;
 use App\Jobs\MonitorGenieAcsTask;
 use App\Models\Router;
@@ -99,6 +100,27 @@ test('submission failure marks request failed with a safe message', function () 
         ->with('Wi-Fi configuration submission failed', Mockery::on(function (array $context) {
             return $context['wifi_change_request_id'] > 0
                 && ! in_array('NeverEchoThisPassword123!', $context, true);
+        }));
+});
+
+test('failure logs exclude credentials from exception messages', function () {
+    $request = applyJobRequest();
+    $client = (new MockGenieAcsClient)->withConnectionFailure();
+    $this->app->instance(GenieAcsClient::class, $client);
+    Log::spy();
+
+    handleApplyJob($request);
+
+    Log::shouldHaveReceived('error')
+        ->once()
+        ->with('Wi-Fi configuration submission failed', Mockery::on(function (array $context) use ($request) {
+            $serialized = json_encode($context, JSON_THROW_ON_ERROR);
+
+            return $context['wifi_change_request_id'] === $request->id
+                && $context['exception_type'] === GenieAcsException::class
+                && ! str_contains($serialized, 'NeverEchoThisPassword123!')
+                && ! str_contains($serialized, 'https://acs.internal')
+                && ! str_contains($serialized, 'serial-123');
         }));
 });
 
