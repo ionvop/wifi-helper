@@ -81,6 +81,32 @@ class ChangeWifiRequest extends FormRequest
 
                 $ssid = $this->string('ssid')->toString();
 
+                $recentRequestCount = WifiChangeRequest::forUser($user)
+                    ->where('submitted_at', '>=', now()->subMinutes(60))
+                    ->count();
+
+                if ($recentRequestCount >= 5) {
+                    $validator->errors()->add(
+                        'ssid',
+                        __('Too many Wi-Fi change requests. Please try again later.'),
+                    );
+
+                    return;
+                }
+
+                $lastRequestAt = WifiChangeRequest::forUser($user)
+                    ->where('submitted_at', '>', now()->subMinutes(10))
+                    ->max('submitted_at');
+
+                if ($lastRequestAt !== null) {
+                    $validator->errors()->add(
+                        'ssid',
+                        __('Please wait before submitting another Wi-Fi change.'),
+                    );
+
+                    return;
+                }
+
                 $duplicateSsid = WifiChangeRequest::forUser($user)
                     ->where('router_id', $router->id)
                     ->where('requested_ssid', $ssid)
