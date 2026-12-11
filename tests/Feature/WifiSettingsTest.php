@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 
+use function Pest\Laravel\freezeTime;
+
 function wifiSettingsPayload(Router $router, array $overrides = []): array
 {
     return array_merge([
@@ -122,6 +124,79 @@ test('duplicate active submission for the same router customer and ssid is rejec
     Bus::assertNotDispatched(ApplyWifiConfiguration::class);
 });
 
+test('sixth wifi submission within sixty minutes is rejected', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        WifiChangeRequest::factory()->recycle($user, $router)->create([
+            'submitted_at' => now()->subMinutes(50),
+        ]);
+    }
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertSessionHasErrors(['ssid' => 'Too many Wi-Fi change requests. Please try again later.']);
+
+    expect(WifiChangeRequest::count())->toBe(5);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('wifi submission cooldown expires after ten minutes', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    WifiChangeRequest::factory()->recycle($user, $router)->create([
+        'submitted_at' => now()->subMinutes(10),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    expect(WifiChangeRequest::count())->toBe(2);
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
+test('wifi submission cooldown rejects a request before ten minutes', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    WifiChangeRequest::factory()->recycle($user, $router)->create([
+        'submitted_at' => now()->subMinutes(9)->subSeconds(59),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertSessionHasErrors(['ssid' => 'Please wait before submitting another Wi-Fi change.']);
+
+    expect(WifiChangeRequest::count())->toBe(1);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('wifi submission limits are isolated per customer', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    [, $otherRouter] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        WifiChangeRequest::factory()->for($otherRouter->user)->for($otherRouter)->create([
+            'submitted_at' => now()->subMinutes(5),
+        ]);
+    }
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    expect(WifiChangeRequest::where('user_id', $user->id)->count())->toBe(1);
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
 test('duplicate idempotency key is rejected', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
     $key = (string) Str::uuid();
@@ -223,4 +298,19 @@ test('password toggle starts hidden and toggles without storing a password', fun
         ->assertSet('showPassword', true)
         ->assertSeeHtml('type="text"')
         ->assertDontSeeHtml('VerySecretWifiPassword123!');
+});
+
+test('built frontend assets do not contain submitted wifi passwords', function () {
+    $password = 'NeverShipThisPassword123!';
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, ['password' => $password]))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true, 512, JSON_THROW_ON_ERROR);
+    $bundle = file_get_contents(public_path('build/'.$manifest['resources/js/app.js']['file']));
+
+    expect($bundle)->not->toContain($password);
 });
