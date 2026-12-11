@@ -4,13 +4,13 @@ namespace App\Jobs;
 
 use App\Enums\WifiRequestStatus;
 use App\Models\WifiChangeRequest;
+use App\Services\GenieACS\GenieAcsFailureLogger;
 use App\Services\GenieACS\GenieAcsService;
 use App\Services\WifiConfigurationService;
 use App\Services\WifiPasswordReplayService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
@@ -167,10 +167,11 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
             app(WifiPasswordReplayService::class)->forget($request);
         }
 
-        Log::error('Wi-Fi configuration monitor failed', [
-            'wifi_change_request_id' => $this->wifiChangeRequestId,
-            'exception_type' => $exception === null ? null : $exception::class,
-        ]);
+        app(GenieAcsFailureLogger::class)->log(
+            'Wi-Fi configuration monitor failed',
+            $exception ?? new \RuntimeException('Unknown failure'),
+            ['wifi_change_request_id' => $this->wifiChangeRequestId],
+        );
     }
 
     /**
