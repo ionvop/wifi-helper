@@ -505,6 +505,15 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - Security/error tests pass.
 - A credential-leak audit finds no plaintext Wi-Fi passwords in code, database, logs, or frontend assets.
 
+**Status: Complete**
+
+- Wi-Fi submissions are limited to five accepted requests per customer in a true rolling 60-minute window and enforce a 10-minute per-customer cooldown through `ChangeWifiRequest` validation.
+- Generic 403, 404, 419, and 500 Blade error pages were added; the existing offline page remains the offline state. GenieACS exceptions render generic HTML/JSON responses without exception messages, URLs, credentials, or device internals.
+- Global exception context adds a request ID, and GenieACS job failures log only allow-listed technical context plus exception type and request ID.
+- Production HTTPS forcing, trusted proxy configuration, conservative security headers, and `Cache-Control: no-store` for authenticated responses were added. Secure cookie settings were verified.
+- Security/error tests cover CSRF 419, rate limits/cooldown, generic error pages, GenieACS leakage, safe logs, headers, HTTPS, cookies, and built-asset credential exclusion.
+- Verified with `php artisan test --compact tests/Feature/WifiSettingsTest.php tests/Feature/ErrorHandlingTest.php tests/Feature/Jobs/ApplyWifiConfigurationTest.php tests/Feature/SecurityHeadersTest.php tests/Feature/PwaShellTest.php`, `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --memory-limit=1G`, `php artisan test --compact`, and `npm run build`. A credential-leak audit found no plaintext Wi-Fi password fixtures in application code, database fixtures, logs, or built frontend assets.
+
 ---
 
 ### Phase 10 — Real GenieACS integration
