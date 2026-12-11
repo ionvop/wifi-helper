@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Enums\WifiRequestStatus;
 use App\Models\WifiChangeRequest;
+use App\Services\GenieACS\GenieAcsFailureLogger;
 use App\Services\GenieACS\GenieAcsService;
 use App\Services\RouterService;
 use App\Services\WifiConfigurationService;
@@ -11,7 +12,6 @@ use App\Services\WifiPasswordReplayService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
@@ -95,9 +95,9 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
                 'password' => $password,
             ]);
         } catch (Throwable $exception) {
-            Log::error('Wi-Fi configuration submission failed', [
+            app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
                 'wifi_change_request_id' => $this->wifiChangeRequestId,
-                'exception_type' => $exception::class,
+                'request_id' => request()->headers->get('X-Request-ID'),
             ]);
 
             $configuration->markFailed($request, 'The Wi-Fi change could not be submitted. Please try again.');
@@ -132,10 +132,11 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
             app(WifiPasswordReplayService::class)->forget($request);
         }
 
-        Log::error('Wi-Fi configuration submission job failed', [
-            'wifi_change_request_id' => $this->wifiChangeRequestId,
-            'exception_type' => $exception === null ? null : $exception::class,
-        ]);
+        app(GenieAcsFailureLogger::class)->log(
+            'Wi-Fi configuration submission job failed',
+            $exception ?? new \RuntimeException('Unknown failure'),
+            ['wifi_change_request_id' => $this->wifiChangeRequestId],
+        );
     }
 
     /**
