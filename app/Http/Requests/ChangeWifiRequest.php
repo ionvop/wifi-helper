@@ -64,9 +64,17 @@ class ChangeWifiRequest extends FormRequest
                 /** @var User $user */
                 $user = $this->user();
 
-                /** @var Router $router */
                 $router = Router::forUser($user)
-                    ->findOrFail($this->integer('router_id'));
+                    ->find($this->integer('router_id'));
+
+                if ($router === null) {
+                    $validator->errors()->add(
+                        'router_id',
+                        __('The selected router is not available.'),
+                    );
+
+                    return;
+                }
 
                 $mapping = app(RouterService::class)->resolveMapping($router);
 
@@ -83,6 +91,10 @@ class ChangeWifiRequest extends FormRequest
 
                 $recentRequestCount = WifiChangeRequest::forUser($user)
                     ->where('submitted_at', '>=', now()->subMinutes(60))
+                    ->orWhere(function ($query): void {
+                        $query->whereNull('submitted_at')
+                            ->where('created_at', '>=', now()->subMinutes(60));
+                    })
                     ->count();
 
                 if ($recentRequestCount >= 5) {
@@ -95,7 +107,13 @@ class ChangeWifiRequest extends FormRequest
                 }
 
                 $lastRequestAt = WifiChangeRequest::forUser($user)
-                    ->where('submitted_at', '>', now()->subMinutes(10))
+                    ->where(function ($query): void {
+                        $query->where('submitted_at', '>', now()->subMinutes(10))
+                            ->orWhere(function ($nestedQuery): void {
+                                $nestedQuery->whereNull('submitted_at')
+                                    ->where('created_at', '>', now()->subMinutes(10));
+                            });
+                    })
                     ->max('submitted_at');
 
                 if ($lastRequestAt !== null) {
@@ -120,7 +138,8 @@ class ChangeWifiRequest extends FormRequest
                     );
                 }
 
-                $duplicateKey = WifiChangeRequest::where('idempotency_key', $this->string('idempotency_key')->toString())
+                $duplicateKey = WifiChangeRequest::forUser($user)
+                    ->where('idempotency_key', $this->string('idempotency_key')->toString())
                     ->exists();
 
                 if ($duplicateKey) {
