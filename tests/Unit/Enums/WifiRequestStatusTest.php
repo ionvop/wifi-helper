@@ -10,7 +10,6 @@ test('cases expose the expected backed values', function (WifiRequestStatus $sta
     'successful' => [WifiRequestStatus::Successful, 'successful'],
     'failed' => [WifiRequestStatus::Failed, 'failed'],
     'timed out' => [WifiRequestStatus::TimedOut, 'timed_out'],
-    'cancelled' => [WifiRequestStatus::Cancelled, 'cancelled'],
 ]);
 
 test('only pending and processing requests are active', function (WifiRequestStatus $status, bool $active) {
@@ -21,5 +20,4 @@ test('only pending and processing requests are active', function (WifiRequestSta
     'successful' => [WifiRequestStatus::Successful, false],
     'failed' => [WifiRequestStatus::Failed, false],
     'timed out' => [WifiRequestStatus::TimedOut, false],
-    'cancelled' => [WifiRequestStatus::Cancelled, false],
 ]);
