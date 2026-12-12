@@ -39,6 +39,24 @@ test('authenticates a customer by email', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+test('username identity takes precedence over another users email', function () {
+    $user = User::factory()->active()->create([
+        'username' => 'shared@example.com',
+        'password' => Hash::make('password'),
+    ]);
+    User::factory()->active()->create([
+        'email' => 'shared@example.com',
+        'password' => Hash::make('different-password'),
+    ]);
+
+    $this->post(route('login'), [
+        'identity' => 'shared@example.com',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+});
+
 test('shows field specific errors for missing credentials', function () {
     $this->from(route('login'))
         ->post(route('login'), [])
