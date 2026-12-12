@@ -33,9 +33,7 @@ class WifiConfigurationService
      */
     public function markSuccessful(WifiChangeRequest $request): bool
     {
-        return $this->transition($request, WifiRequestStatus::Processing, WifiRequestStatus::Successful, [
-            'error_message' => null,
-        ]);
+        return $this->transition($request, WifiRequestStatus::Processing, WifiRequestStatus::Successful, []);
     }
 
     /**
@@ -49,16 +47,6 @@ class WifiConfigurationService
     }
 
     /**
-     * Mark an active request as cancelled.
-     */
-    public function markCancelled(WifiChangeRequest $request): bool
-    {
-        return $this->transitionFrom($request, [WifiRequestStatus::Pending, WifiRequestStatus::Processing], WifiRequestStatus::Cancelled, [
-            'error_message' => null,
-        ]);
-    }
-
-    /**
      * Record a nonterminal poll attempt.
      */
     public function recordAttempt(WifiChangeRequest $request, WifiRequestStatus $status): bool
@@ -67,7 +55,15 @@ class WifiConfigurationService
             return false;
         }
 
-        return $this->transition($request, $status, $status, []);
+        $updated = WifiChangeRequest::where('id', $request->id)
+            ->where('status', $status->value)
+            ->increment('attempts');
+
+        if ($updated > 0) {
+            $request->forceFill(['attempts' => $request->attempts + 1]);
+        }
+
+        return $updated > 0;
     }
 
     /**
@@ -87,8 +83,7 @@ class WifiConfigurationService
         $fromValues = array_map(fn (WifiRequestStatus $status): string => $status->value, $fromStatuses);
 
         $payload = [
-            'status' => $to,
-            'attempts' => $request->attempts + 1,
+            'status' => $to->value,
             ...$attributes,
         ];
 
