@@ -21,7 +21,11 @@ class EnsureActiveAccount
         $user = $request->user();
 
         if (! $user instanceof User) {
-            return $next($request);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('auth.failed')], Response::HTTP_UNAUTHORIZED);
+            }
+
+            return redirect()->route('login');
         }
 
         if ($user->status === AccountStatus::Active) {
