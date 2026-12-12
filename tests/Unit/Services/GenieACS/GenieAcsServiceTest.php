@@ -25,7 +25,7 @@ test('normalizes sparse device and wifi payloads', function () {
     expect($service->getDevice('device-1'))->toBe([
         'deviceId' => 'device-1',
         'serialNumber' => null,
-        'online' => true,
+        'online' => null,
     ])->and($service->getWifiSettings('device-1'))->toBe([
         'ssid' => 'Home-WiFi',
         'ssidParameter' => null,
@@ -53,6 +53,10 @@ test('normalizes task statuses and identifiers', function (string $rawStatus, st
     'done' => ['DONE', 'done'],
     'failed' => ['failed', 'failed'],
     'timed out' => ['Timed Out', 'timed_out'],
+    'timed_out' => ['timed_out', 'timed_out'],
+    'timed-out' => ['timed-out', 'timed_out'],
+    'timedout' => ['timedout', 'timed_out'],
+    'timeout' => ['timeout', 'timed_out'],
     'unknown' => ['mystery', 'pending'],
 ]);
 
