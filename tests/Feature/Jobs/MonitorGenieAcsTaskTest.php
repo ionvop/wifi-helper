@@ -42,7 +42,7 @@ test('pending task remains processing without false success', function () {
     $job = new MonitorGenieAcsTask($request->id);
     $queueJob = Mockery::mock(Job::class);
     $queueJob->shouldReceive('attempts')->andReturn(1);
-    $queueJob->shouldReceive('release')->once()->with(10);
+    $queueJob->shouldReceive('release')->once()->with(30);
     $job->setJob($queueJob);
 
     $job->handle(
@@ -55,6 +55,29 @@ test('pending task remains processing without false success', function () {
     expect($request->status)->toBe(WifiRequestStatus::Processing)
         ->and($request->completed_at)->toBeNull()
         ->and($request->attempts)->toBe(2);
+});
+
+test('retry cap marks request timed out before recording another attempt', function () {
+    $request = monitorJobRequest();
+    $request->forceFill(['attempts' => 4])->save();
+    $client = (new MockGenieAcsClient)->withTaskStatus('pending');
+    $this->app->instance(GenieAcsClient::class, $client);
+    $job = new MonitorGenieAcsTask($request->id);
+    $queueJob = Mockery::mock(Job::class);
+    $queueJob->shouldReceive('attempts')->andReturn(5);
+    $queueJob->shouldNotReceive('release');
+    $job->setJob($queueJob);
+
+    $job->handle(
+        app(GenieAcsService::class),
+        app(WifiConfigurationService::class),
+        app(WifiPasswordReplayService::class),
+    );
+
+    $request->refresh();
+    expect($request->status)->toBe(WifiRequestStatus::TimedOut)
+        ->and($request->attempts)->toBe(4)
+        ->and($request->completed_at)->not->toBeNull();
 });
 
 test('successful task plus ssid verification marks request successful', function () {
