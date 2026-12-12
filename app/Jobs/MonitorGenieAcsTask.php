@@ -102,16 +102,16 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $configuration->recordAttempt($request, WifiRequestStatus::Processing);
-
-        if ($this->job !== null && $this->job->attempts() >= $this->tries) {
+        if ($request->attempts >= $this->tries) {
             $configuration->markTimedOut($request);
             $passwordReplay->forget($request);
 
             return;
         }
 
-        $this->release($this->backoffForAttempt());
+        $configuration->recordAttempt($request, WifiRequestStatus::Processing);
+
+        $this->release($this->backoffForAttempt($request->attempts));
     }
 
     /**
@@ -148,9 +148,9 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
     /**
      * Get the backoff delay for the current attempt.
      */
-    private function backoffForAttempt(): int
+    private function backoffForAttempt(int $attempts): int
     {
-        $index = max(0, ($this->job?->attempts() ?? 1) - 1);
+        $index = max(0, $attempts - 1);
 
         return $this->backoff[min($index, count($this->backoff) - 1)] ?? 60;
     }
