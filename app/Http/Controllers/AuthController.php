@@ -29,23 +29,21 @@ class AuthController extends Controller
     {
         $identity = $request->string('identity')->toString();
 
-        $user = User::query()
-            ->where('username', $identity)
-            ->orWhere('email', $identity)
-            ->first();
+        $identityColumn = User::query()->where('username', $identity)->exists() ? 'username' : 'email';
 
-        $credentials = $user === null
-            ? null
-            : [
-                $this->identityColumn($user, $identity) => $identity,
-                'password' => $request->input('password'),
-            ];
+        $credentials = [
+            $identityColumn => $identity,
+            'password' => $request->input('password'),
+        ];
 
-        if ($credentials === null || ! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials)) {
             throw ValidationException::withMessages([
                 'identity' => __('auth.failed'),
             ]);
         }
+
+        /** @var User $user */
+        $user = Auth::user();
 
         if (! $this->isEligible($user)) {
             Auth::logout();
@@ -71,14 +69,6 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
-    }
-
-    /**
-     * Determine which unique column matched the submitted identity.
-     */
-    private function identityColumn(User $user, string $identity): string
-    {
-        return $user->username === $identity ? 'username' : 'email';
     }
 
     /**
