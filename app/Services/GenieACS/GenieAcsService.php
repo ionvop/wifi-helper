@@ -10,12 +10,12 @@ use Throwable;
 
 class GenieAcsService
 {
-    private const TASK_STATUSES = ['queued', 'pending', 'done', 'failed', 'failed', 'timed_out', 'timedout', 'timeout'];
+    private const TASK_STATUSES = ['queued', 'pending', 'done', 'failed', 'timedout', 'timeout'];
 
     public function __construct(private readonly GenieAcsClient $client) {}
 
     /**
-     * @return array{deviceId: string, serialNumber: string|null, online: bool}
+     * @return array{deviceId: string, serialNumber: string|null, online: bool|null}
      */
     public function getDevice(string $deviceId): array
     {
@@ -144,7 +144,7 @@ class GenieAcsService
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function deviceIsOnline(array $payload): bool
+    private function deviceIsOnline(array $payload): ?bool
     {
         foreach (['online', 'connected', 'reachable'] as $key) {
             $value = $payload[$key] ?? null;
@@ -154,7 +154,7 @@ class GenieAcsService
             }
         }
 
-        return true;
+        return null;
     }
 
     /**
@@ -165,8 +165,12 @@ class GenieAcsService
     {
         $status = $this->stringValue($task, ['status', 'state']) ?? 'pending';
         $status = mb_strtolower(str_replace([' ', '-', '_'], '', $status));
+        $allowedStatuses = array_map(
+            fn (string $allowedStatus): string => str_replace([' ', '-', '_'], '', $allowedStatus),
+            self::TASK_STATUSES,
+        );
 
-        if (! in_array($status, self::TASK_STATUSES, true)) {
+        if (! in_array($status, $allowedStatuses, true)) {
             $status = 'pending';
         }
 
