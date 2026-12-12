@@ -34,12 +34,44 @@ class WifiPasswordReplayService
             return null;
         }
 
+        $cleared = WifiChangeRequest::where('id', $request->id)
+            ->whereNotNull('wifi_password_encrypted')
+            ->update([
+                'wifi_password_encrypted' => null,
+                'wifi_password_expires_at' => null,
+            ]);
+
+        if ($cleared !== 1) {
+            return null;
+        }
+
         $request->forceFill([
             'wifi_password_encrypted' => null,
             'wifi_password_expires_at' => null,
-        ])->save();
+        ]);
 
         return $password;
+    }
+
+    /**
+     * Restore the password for another bounded replay attempt.
+     */
+    public function restore(WifiChangeRequest $request, string $password): void
+    {
+        $expiresAt = now()->addSeconds($this->ttlSeconds());
+        $restored = WifiChangeRequest::where('id', $request->id)
+            ->whereNull('wifi_password_encrypted')
+            ->update([
+                'wifi_password_encrypted' => encrypt($password),
+                'wifi_password_expires_at' => $expiresAt,
+            ]);
+
+        if ($restored === 1) {
+            $request->forceFill([
+                'wifi_password_encrypted' => $password,
+                'wifi_password_expires_at' => $expiresAt,
+            ]);
+        }
     }
 
     /**
