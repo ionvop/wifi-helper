@@ -115,7 +115,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - `ssid_parameter`, `password_parameter`, `enabled`
    - Timestamps and a lookup index.
 5. Add enums:
-   - `WifiRequestStatus`: `Pending`, `Processing`, `Successful`, `Failed`, `TimedOut`, `Cancelled`.
+   - `WifiRequestStatus`: `Pending`, `Processing`, `Successful`, `Failed`, `TimedOut`.
    - `RouterStatus`: at minimum `Online`, `Offline`, `Unknown`.
    - `AccountStatus`: `Active`, `Suspended`, `Inactive`; only `Active` accounts are eligible for Wi-Fi changes.
 6. Add Eloquent models with explicit casts, relationships, and PHPDoc generics for Larastan:
@@ -338,7 +338,6 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    | Processing | Successful | Task executed and SSID verified |
    | Processing | Failed | Task failed or verification failed |
    | Processing | TimedOut | Deadline exceeded |
-   | Pending/Processing | Cancelled | Cancellation supported and requested |
 
 4. Add controlled retry behavior:
    - Track `attempts`.
@@ -371,7 +370,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - `ApplyWifiConfiguration` submits SSID and password through the GenieACS contract, stores the task ID, moves the request to `Processing`, and dispatches `MonitorGenieAcsTask`.
 - `MonitorGenieAcsTask` polls with bounded retries, verifies the applied SSID before `Successful`, and sets `completed_at` only on terminal states.
 - Password replay uses an encrypted, short-lived database field that is deleted after submission or on terminal status; jobs receive only the request ID.
-- Cancellation is supported by the status engine; no customer-facing cancellation endpoint was added in this phase.
+- Cancellation is out of scope for the first release; no customer-facing cancellation endpoint was added in this phase.
 
 ---
 
