@@ -428,7 +428,6 @@ Creates a demo customer: **username** `demo-customer`, **email** `test@example.c
 | Successful | Router confirmed the new SSID | Yes |
 | Failed | Router rejected the change or submission failed | Yes |
 | Timed out | No confirmation within the timeout/retry budget | Yes |
-| Cancelled | Withdrawn before completion | Yes |
 
 **Router status:** `Online`, `Offline`, `Unknown` — displayed to the customer as management status.
 
@@ -444,12 +443,9 @@ stateDiagram-v2
     Processing --> Successful: SSID verified on router
     Processing --> Failed: Router reports failure
     Processing --> TimedOut: Timeout / retries exhausted
-    Pending --> Cancelled: Withdrawn
-    Processing --> Cancelled: Withdrawn
     Successful --> [*]
     Failed --> [*]
     TimedOut --> [*]
-    Cancelled --> [*]
 ```
 
 ### C. Route map
