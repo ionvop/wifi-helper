@@ -1,0 +1,480 @@
+# ISP Wi-Fi Helper — User Manual
+
+**Application:** ISP Wi-Fi Helper (PWA)
+**Audience:** ISP customers, ISP administrators, system administrators
+**Last updated:** 2026-12-12
+
+---
+
+## 1. Roles at a glance
+
+| Role | Who | Interface | What they can do |
+|---|---|---|---|
+| **ISP Customer** | End subscriber with an ISP-provisioned account | Web browser / installed PWA | Log in, view account and router, view current Wi-Fi name, request SSID/password changes, track request status, view history, install the app |
+| **ISP Administrator** | ISP staff managing subscribers | **No admin UI yet** — database / Artisan | Create customer accounts, assign routers, register router parameter mappings, suspend or reactivate accounts |
+| **System Administrator** | Hosting / operations staff | Server shell, `.env`, logs | Deploy, configure GenieACS, run queue workers, monitor failures, back up data, maintain security |
+
+> **Important:** Only the **customer** role has a user interface today. Administrator duties are performed through Artisan/Tinker and the database. A dedicated admin dashboard is explicitly out of scope for the first release (see `docs/proposal.md` §12 and `docs/roadmap.md` Phase 0 decision 1).
+
+---
+
+## 2. ISP Customer Manual
+
+### 2.1 Before you start
+
+You need:
+
+- The **username or email address** and **password** issued by your ISP.
+- An **active** account. Suspended or inactive accounts cannot sign in.
+- A **router assigned** to your account. If none is assigned, the dashboard will tell you to contact your ISP.
+- An internet connection. Wi-Fi changes **cannot** be submitted while offline.
+
+Supported: current Chrome, Edge, Safari, and Firefox on Android, iOS, and desktop.
+
+### 2.2 Signing in
+
+1. Open the address your ISP gave you and go to the **Log in** page.
+2. Enter your **username or email** in the first field. Either works; the value is trimmed and case-insensitive.
+3. Enter your **password**.
+4. Select **Log in**.
+
+**What happens next**
+
+- Success → you land on the **Dashboard**.
+- Failure → a single generic message appears: *"These credentials do not match our records."* This message is intentionally identical for wrong passwords, unknown accounts, and suspended accounts, so it never reveals whether an account exists.
+- Repeated failures are throttled to **5 attempts per minute** per username/IP. Wait a minute and try again.
+
+**Signing out:** select **Log out** in the top-right of any page. Your session is destroyed and you return to the login page.
+
+**Session expiry:** if your session expires or your account is suspended while you are signed in, you are returned to the login page with a notice.
+
+### 2.3 Dashboard
+
+The dashboard is your home page and shows:
+
+| Section | Contents |
+|---|---|
+| **Account** | Your name and ISP customer ID |
+| **Router** | Manufacturer, model, serial number, firmware version, management status (Online / Offline / Unknown), and the **current Wi-Fi name (SSID)** |
+| **Most recent configuration request** | Requested Wi-Fi name, status, submission time, router model |
+
+From here you can reach **View router details**, **Change Wi-Fi settings**, or **View request status**.
+
+**If no router is assigned**, you'll see *"No router assigned"* with a prompt to contact your ISP. Wi-Fi changes are unavailable until a router is assigned.
+
+**If the current Wi-Fi name can't be read**, you'll see an amber note such as *"The current Wi-Fi name is not available right now."* This usually means your router is offline or unreachable. You can still submit a change request.
+
+### 2.4 Router details
+
+Select **View router details** on the dashboard (or open the router page directly). It repeats the router panel with the same fields plus your most recent request summary. This page is read-only.
+
+### 2.5 Changing your Wi-Fi name and password
+
+Go to **Wi-Fi settings** in the navigation.
+
+**Step 1 — Review the current name.** The page shows your current Wi-Fi name at the top, if it can be read.
+
+**Step 2 — Enter the new Wi-Fi name (SSID).**
+
+| Rule | Value |
+|---|---|
+| Required | Yes |
+| Maximum length | 32 characters |
+| Allowed characters | Letters, numbers, spaces, dots (`.`), hyphens (`-`), underscores (`_`) |
+| Not allowed | Symbols such as `@ # $ % & * ( ) / \ : ; " '` and non-Latin characters |
+
+**Step 3 — Enter the new Wi-Fi password.**
+
+| Rule | Value |
+|---|---|
+| Required | Yes |
+| Length | 8 to 63 characters |
+| Allowed characters | Printable ASCII (letters, numbers, symbols, spaces) |
+| Tip | Use **Show** / **Hide** to verify what you typed |
+
+**Step 4 — Confirm the warning.** Tick the checkbox:
+
+> *"I understand that connected devices may be disconnected and will need the new Wi-Fi password."*
+
+This is mandatory. When the change is applied, **every device on your Wi-Fi will drop** and must reconnect with the new password.
+
+**Step 5 — Select Submit Wi-Fi change request.**
+
+You are redirected to the **Request status** page with the message *"Your Wi-Fi change request has been accepted."*
+
+> **One combined configuration.** A single SSID and password apply to all bands (2.4 GHz and 5 GHz). Separate per-band settings are not available in this release.
+
+> **Your password is never stored.** It is held only in encrypted form for a short replay window (about 2 minutes) so the router can be configured, then deleted. It never appears in your history, on screen, or in logs.
+
+### 2.6 Tracking a request
+
+The **Request status** page shows:
+
+- Request ID (e.g. `#42`)
+- Status
+- Submission time
+- Requested Wi-Fi name
+- An error message, if the request failed
+
+While the request is **Pending** or **Processing**, the page refreshes automatically every 3 seconds and displays *"We are checking for updates automatically."* You can leave the page and come back later — the request continues in the background.
+
+**Typical timeline:** submission is usually accepted within seconds. Applying the change to the router normally completes within about a minute. If the router is offline or slow, the request may end as **Timed out** after roughly 60 seconds plus retries.
+
+### 2.7 Configuration history
+
+Select **History** to see all your past requests, newest first, 15 per page.
+
+| Column | Meaning |
+|---|---|
+| Requested | When you submitted the request |
+| Requested Wi-Fi name | The SSID you asked for (select it to open that request) |
+| Status | Current status of the request |
+| Completed | When the request reached a final state, or `—` if still running |
+
+Passwords are never shown in history.
+
+### 2.8 Account
+
+The **Account** page is a placeholder in this release and states that detailed account management will arrive later. To change your name, email, username, or password, contact your ISP.
+
+### 2.9 Installing the app (PWA)
+
+Open **PWA install guide** in the navigation, or follow these steps.
+
+**Android (Chrome)**
+1. Open the site in Chrome.
+2. If an install prompt appears, tap **Install app**.
+3. Otherwise open the Chrome menu → **Install app** or **Add to Home screen**.
+4. Confirm and launch from your home screen.
+
+**iPhone / iPad (Safari)**
+1. Open the site in Safari.
+2. Tap the **Share** button.
+3. Scroll down and tap **Add to Home Screen**.
+4. Confirm the name and tap **Add**.
+
+**Desktop**
+- **Chrome / Edge:** browser menu → **Install app** (or **Cast, save, and share** → **Install page as app**).
+- **Safari on macOS:** **File** → **Add to Dock**, when available.
+- If no install option appears, your browser or connection (HTTPS required) doesn't support installation.
+
+### 2.10 Working offline
+
+- If you lose connection, an amber banner appears: *"You are offline. Wi-Fi changes cannot be submitted until the connection returns."*
+- The **Submit** button is blocked while offline.
+- Navigating to a page that can't be reached shows an offline page with a **Try again** button.
+- When a new version of the app is deployed, an **Update now** banner appears. Select it to reload with the latest version.
+
+### 2.11 Rules and limits
+
+| Rule | Value |
+|---|---|
+| Requests per rolling 60 minutes | **5 maximum** |
+| Cooldown between requests | **10 minutes** |
+| Duplicate request | Blocked while an identical SSID request is still in progress |
+| Double submission | Blocked — each form submission carries a one-time key |
+| Account status required | **Active** only |
+| Router support required | Router model must have a registered parameter mapping |
+
+### 2.12 Messages you may see
+
+| Message | Meaning | What to do |
+|---|---|---|
+| *These credentials do not match our records.* | Wrong username/password, unknown account, or suspended account | Re-check your details; contact your ISP if it persists |
+| *Too many Wi-Fi change requests. Please try again later.* | You hit the 5-per-hour limit | Wait until older requests age out |
+| *Please wait before submitting another Wi-Fi change.* | 10-minute cooldown is active | Wait, then retry |
+| *An identical request for this Wi-Fi name is already in progress.* | Same SSID already pending/processing | Wait for it to finish |
+| *This request has already been submitted.* | The form was submitted twice | Check **Request status** |
+| *This router does not support Wi-Fi configuration yet.* | No parameter mapping registered for your router model | Contact your ISP |
+| *A router must be assigned to your account before Wi-Fi settings can be changed.* | No router linked to your account | Contact your ISP |
+| *The current Wi-Fi name is not available right now.* | Router offline or unreachable | Check your router's power/connection |
+| *The Wi-Fi change took too long. Please try again.* | Router didn't confirm in time | Retry after the cooldown |
+| *The Wi-Fi change could not be applied. Please try again.* | Router rejected or failed the change | Retry; contact ISP if repeated |
+| *The Wi-Fi change could not be verified. Please try again.* | Router reported success but the SSID didn't match | Retry |
+| *The router management service is temporarily unavailable.* | Backend can't reach GenieACS | Wait and retry; report if persistent |
+| *Access denied* (403) | You tried to open another customer's router or request | Return to your dashboard |
+| *Page expired* (419) | The form sat open too long | Reload and resubmit |
+
+### 2.13 Troubleshooting checklist
+
+1. **Can't log in** → confirm you're using the ISP-issued username/email; wait 1 minute if throttled; ask your ISP to confirm your account is **Active**.
+2. **No router shown** → ask your ISP to assign your router.
+3. **Wi-Fi name shows as unavailable** → power-cycle the router; it may be offline.
+4. **Request stuck on Pending/Processing** → wait ~1 minute; the page refreshes itself. If it ends as Timed out, retry after the cooldown.
+5. **Change succeeded but devices still connect with the old name** → reconnect devices manually; some devices cache the old network.
+6. **Change succeeded but you can't connect** → you must use the **new** password on every device.
+7. **App won't install** → the site must be served over HTTPS; try a different browser.
+
+---
+
+## 3. ISP Administrator Manual
+
+### 3.1 Scope of the role today
+
+There is **no admin web interface**. Administrators work through Artisan/Tinker and the database. Four recurring tasks:
+
+1. Create and maintain customer accounts.
+2. Assign routers to customers.
+3. Register router parameter mappings (which TR-069/TR-181 parameters hold SSID and password).
+4. Suspend or reactivate accounts.
+
+> **One router per customer is assumed.** The dashboard shows the customer's most recently created router; the Wi-Fi settings page uses their first. Assign exactly one router per customer unless you have verified multi-router behaviour.
+
+### 3.2 Creating a customer account
+
+Required fields on `users`:
+
+| Field | Notes |
+|---|---|
+| `name` | Display name shown on the dashboard |
+| `email` | Unique; usable as a login identifier |
+| `username` | Unique; usable as a login identifier |
+| `isp_customer_id` | Shown on the dashboard (e.g. `ISP-00123`) |
+| `status` | `active`, `suspended`, or `inactive` — **only `active` can sign in** |
+| `password` | Hashed automatically on save |
+
+```bash
+php artisan tinker --execute 'App\Models\User::create(["name" => "Jane Cruz", "email" => "jane@example.com", "username" => "jane.cruz", "isp_customer_id" => "ISP-00123", "status" => "active", "password" => "TempPassw0rd!"]);'
+```
+
+Then give the customer their username/email and temporary password through your normal secure channel.
+
+### 3.3 Assigning a router
+
+Required fields on `routers`:
+
+| Field | Notes |
+|---|---|
+| `user_id` | Owner — enforces server-side ownership on every page |
+| `genieacs_device_id` | **Critical.** The GenieACS device identifier used for all reads/writes |
+| `serial_number`, `mac_address` | Display / support reference |
+| `manufacturer`, `model`, `firmware_version` | Used to look up the parameter mapping — must match exactly |
+| `status` | `online`, `offline`, or `unknown` (shown to the customer) |
+
+```bash
+php artisan tinker --execute 'App\Models\Router::create(["user_id" => 2, "genieacs_device_id" => "00259E-HG8245H-48575443A1B2C3D4", "serial_number" => "48575443A1B2C3D4", "mac_address" => "00:11:22:33:44:55", "manufacturer" => "Huawei", "model" => "HG8245H", "firmware_version" => "V5R019C10S150", "status" => "online"]);'
+```
+
+### 3.4 Registering router parameter mappings
+
+A customer **cannot** submit Wi-Fi changes until an enabled mapping exists for their router's manufacturer + model. Without it they see *"This router does not support Wi-Fi configuration yet."*
+
+| Field | Notes |
+|---|---|
+| `manufacturer`, `model` | Must match the router record exactly |
+| `firmware_version` | Exact firmware, or `NULL` to act as a fallback for all firmware of that model |
+| `data_model` | `TR-098` or `TR-181` (reference only) |
+| `ssid_parameter` | Full parameter path for the SSID |
+| `password_parameter` | Full parameter path for the passphrase |
+| `enabled` | Must be `true` |
+
+```bash
+php artisan tinker --execute 'App\Models\RouterParameterMapping::create(["manufacturer" => "Huawei", "model" => "HG8245H", "firmware_version" => null, "data_model" => "TR-098", "ssid_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID", "password_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase", "enabled" => true]);'
+```
+
+**Resolution order:** exact firmware match first, then the `NULL`-firmware fallback, then the newest record. Register a `NULL` fallback per model so firmware upgrades don't break customers.
+
+### 3.5 Suspending and reactivating accounts
+
+```bash
+# Suspend
+php artisan tinker --execute 'App\Models\User::where("username", "jane.cruz")->update(["status" => "suspended"]);'
+
+# Reactivate
+php artisan tinker --execute 'App\Models\User::where("username", "jane.cruz")->update(["status" => "active"]);'
+```
+
+**Effect:** a suspended/inactive customer is signed out on their next page load and returned to the login page with a notice. They cannot sign back in until reactivated. Their existing requests and history are preserved.
+
+### 3.6 Handling customer escalations
+
+| Customer says | Check | Action |
+|---|---|---|
+| "I can't log in" | `users.status` | Set to `active` if suspended/inactive |
+| "I have no router" | `routers` rows for that `user_id` | Assign a router |
+| "It says my router isn't supported" | `router_parameter_mappings` for that manufacturer/model | Register an enabled mapping |
+| "My request keeps failing" | `wifi_change_requests.error_message` for that user | Verify `genieacs_device_id`, router online status, and parameter paths |
+| "My request timed out" | `submitted_at` vs `completed_at`, `attempts` | Confirm the router is reachable in GenieACS; ask them to retry |
+| "I can't submit — too many requests" | Count of requests in the last 60 minutes | Explain the 5/hour limit and 10-minute cooldown |
+
+Useful read-only query:
+
+```bash
+php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")->latest("id")->limit(10)->get(["id","user_id","requested_ssid","status","error_message","submitted_at"])->toArray());'
+```
+
+### 3.7 Administrator checklist
+
+- [ ] Account created with unique `username` and `email`, `status = active`
+- [ ] Router assigned with a valid `genieacs_device_id`
+- [ ] Router `manufacturer` / `model` / `firmware_version` match a mapping
+- [ ] Enabled parameter mapping exists (exact firmware or `NULL` fallback)
+- [ ] Customer told their login identifier and temporary password
+- [ ] Customer told that all devices will disconnect when the Wi-Fi changes
+
+---
+
+## 4. System Administrator / Operations Manual
+
+### 4.1 Environment configuration
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `APP_ENV` | Set to `production` in production | `local` |
+| `APP_DEBUG` | Must be `false` in production | `true` |
+| `APP_URL` | Public base URL | `http://localhost` |
+| `APP_NAME` | Shown in the header and page titles | `Laravel` |
+| `FORCE_HTTPS` | Forces HTTPS URLs in production | `false` |
+| `DB_CONNECTION` | Database driver | `sqlite` |
+| `QUEUE_CONNECTION` | Must be `database` for background jobs | `database` |
+| `GENIEACS_DRIVER` | `mock` or `api` | `mock` |
+| `GENIEACS_BASE_URL` | GenieACS NBI host | `http://127.0.0.1` |
+| `GENIEACS_NBI_PORT` | NBI port | `7557` |
+| `GENIEACS_USERNAME` / `GENIEACS_PASSWORD` | NBI credentials (server-side only) | — |
+| `GENIEACS_TASK_TIMEOUT_SECONDS` | Per-task timeout | `60` |
+| `GENIEACS_RETRY_COUNT` | Retries after the first attempt | `3` |
+| `GENIEACS_PASSWORD_REPLAY_TTL_SECONDS` | Encrypted password retention window | `120` |
+| `TRUSTED_PROXIES` | Comma-separated proxy IPs | — |
+
+> **Never** expose GenieACS credentials to the browser. They are read only from server-side config.
+
+### 4.2 Queue workers (required)
+
+Wi-Fi changes are processed asynchronously. **Without a running worker, every request stays Pending forever.**
+
+```bash
+php artisan queue:work --tries=4 --timeout=60
+```
+
+Run this under a process supervisor (systemd, Supervisor, Laravel Cloud worker) and restart it on deploy. Two jobs are involved:
+
+- `ApplyWifiConfiguration` — submits the change to GenieACS, moves the request to **Processing**.
+- `MonitorGenieAcsTask` — polls the task, verifies the SSID, then marks **Successful**, **Failed**, or **Timed out**.
+
+Retry backoff is 10s, 30s, 60s. Both jobs are unique per request, so duplicates are suppressed.
+
+### 4.3 Switching from mock to real GenieACS
+
+1. Set `GENIEACS_DRIVER=api` plus base URL, port, and credentials.
+2. Verify NBI connectivity **from the application server**, not a browser.
+3. Confirm each supported router model has an enabled parameter mapping.
+4. Test with a physical router: SSID-only, password-only, then combined.
+5. Test offline router, task failure, and timeout paths.
+6. Keep `mock` mode working for CI.
+
+### 4.4 Monitoring and logs
+
+- **Failed jobs:** `php artisan queue:failed` — inspect and retry with `php artisan queue:retry all`.
+- **Application logs:** `storage/logs/laravel.log`. GenieACS failures log only allow-listed technical context plus exception type and a request ID — never SSIDs or passwords.
+- **Request IDs:** every exception context includes a `request_id` (from `X-Request-ID` or a generated UUID). Ask customers for the time of failure to correlate.
+- **Health check:** `GET /up`.
+
+### 4.5 Backups
+
+Back up the SQLite database file and `storage/`. The database holds accounts, routers, mappings, and request history. Verify restores periodically.
+
+### 4.6 Security posture (already enforced)
+
+- Session auth with regeneration on login and invalidation on logout.
+- Login throttling: 5 attempts/minute per identity + IP.
+- CSRF protection on all state-changing routes (missing token → 419).
+- Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS in production.
+- `Cache-Control: no-store` on all authenticated responses.
+- Service worker caches **static assets only** — never authenticated HTML or JSON.
+- Wi-Fi passwords are never stored in plaintext, never logged, and never returned to the browser.
+
+### 4.7 Frontend build and PWA assets
+
+```bash
+npm run build
+```
+
+Run after any Blade, CSS, JS, or PWA asset change. If a page fails with *"Unable to locate file in Vite manifest"*, the build is stale.
+
+PWA assets live in `public/`: `manifest.json`, `service-worker.js`, `offline.html`, `icons/icon-192.png`, `icons/icon-512.png`. Installation requires **HTTPS** (or localhost).
+
+### 4.8 Verification commands
+
+```bash
+php artisan test --compact
+vendor/bin/pint --dirty --format agent
+vendor/bin/phpstan analyse --memory-limit=1G
+npm run build
+php artisan route:list --except-vendor
+```
+
+### 4.9 Demo / staging data
+
+```bash
+php artisan migrate:fresh --seed
+```
+
+Creates a demo customer: **username** `demo-customer`, **email** `test@example.com`, **password** `password`, with two routers and three historical requests, using the mock GenieACS driver.
+
+> The public landing page at `/` is still the framework default. Share the **`/login`** URL with customers.
+
+---
+
+## 5. Appendix
+
+### A. Status glossary
+
+**Request status**
+
+| Status | Meaning | Final? |
+|---|---|---|
+| Pending | Accepted, waiting for the worker to submit it | No |
+| Processing | Submitted to GenieACS; awaiting router confirmation | No |
+| Successful | Router confirmed the new SSID | Yes |
+| Failed | Router rejected the change or submission failed | Yes |
+| Timed out | No confirmation within the timeout/retry budget | Yes |
+| Cancelled | Withdrawn before completion | Yes |
+
+**Router status:** `Online`, `Offline`, `Unknown` — displayed to the customer as management status.
+
+**Account status:** `Active` (can sign in and change Wi-Fi), `Suspended`, `Inactive` (cannot sign in).
+
+### B. Request lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: Customer submits form
+    Pending --> Processing: GenieACS accepts task
+    Pending --> Failed: Submission error
+    Processing --> Successful: SSID verified on router
+    Processing --> Failed: Router reports failure
+    Processing --> TimedOut: Timeout / retries exhausted
+    Pending --> Cancelled: Withdrawn
+    Processing --> Cancelled: Withdrawn
+    Successful --> [*]
+    Failed --> [*]
+    TimedOut --> [*]
+    Cancelled --> [*]
+```
+
+### C. Route map
+
+| Path | Name | Access |
+|---|---|---|
+| `/` | `home` | Public |
+| `/login` | `login` | Public (throttled) |
+| `/logout` | `logout` | Authenticated |
+| `/dashboard` | `dashboard` | Active customer |
+| `/routers/{router}` | `router.show` | Owner only |
+| `/wifi/settings` | `wifi.settings` | Active customer |
+| `/wifi/requests/{id?}` | `wifi.requests.status` | Owner only |
+| `/wifi/history` | `wifi.requests.history` | Active customer |
+| `/account` | `account.show` | Active customer |
+| `/pwa/install` | `pwa.install` | Active customer |
+| `/offline.html` | `pwa.offline` | Public |
+| `/manifest.json`, `/service-worker.js`, `/icons/*` | PWA assets | Public |
+| `/up` | health check | Public |
+
+### D. Data model quick reference
+
+| Table | Purpose | Key fields |
+|---|---|---|
+| `users` | Customer accounts | `username`, `email`, `isp_customer_id`, `status`, `password` |
+| `routers` | Assigned CPE | `user_id`, `genieacs_device_id`, `manufacturer`, `model`, `firmware_version`, `status` |
+| `router_parameter_mappings` | SSID/password parameter paths per model | `manufacturer`, `model`, `firmware_version`, `ssid_parameter`, `password_parameter`, `enabled` |
+| `wifi_change_requests` | Request history and state | `user_id`, `router_id`, `requested_ssid`, `status`, `error_message`, `attempts`, `submitted_at`, `completed_at` |
