@@ -9,7 +9,6 @@ enum WifiRequestStatus: string
     case Successful = 'successful';
     case Failed = 'failed';
     case TimedOut = 'timed_out';
-    case Cancelled = 'cancelled';
 
     /**
      * Determine whether the request has not reached a terminal state.
@@ -18,7 +17,7 @@ enum WifiRequestStatus: string
     {
         return match ($this) {
             self::Pending, self::Processing => true,
-            self::Successful, self::Failed, self::TimedOut, self::Cancelled => false,
+            self::Successful, self::Failed, self::TimedOut => false,
         };
     }
 
@@ -33,7 +32,6 @@ enum WifiRequestStatus: string
             self::Successful => 'Successful',
             self::Failed => 'Failed',
             self::TimedOut => 'Timed out',
-            self::Cancelled => 'Cancelled',
         };
     }
 }
