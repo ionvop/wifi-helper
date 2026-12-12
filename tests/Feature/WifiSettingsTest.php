@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
 
 use function Pest\Laravel\freezeTime;
 
@@ -52,6 +51,17 @@ test('settings page renders the combined form for an active customer', function 
         ->assertSee('New Wi-Fi password')
         ->assertSee('connected devices may be disconnected')
         ->assertSee((string) $router->id);
+});
+
+test('password visibility toggle is client side only', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+
+    $response = $this->actingAs($user)->get(route('wifi.settings'));
+
+    $response->assertOk()
+        ->assertSee('x-data="{ showPassword: false }"', false)
+        ->assertSee('x-on:click="showPassword = ! showPassword"', false)
+        ->assertDontSee('wire:click="togglePassword"', false);
 });
 
 test('valid submission creates a pending request and dispatches the job', function () {
@@ -213,14 +223,31 @@ test('duplicate idempotency key is rejected', function () {
     Bus::assertNotDispatched(ApplyWifiConfiguration::class);
 });
 
-test('submission for another customers router returns not found', function () {
+test('idempotency keys are isolated per customer', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    [, $otherRouter] = wifiSettingsUserWithRouter();
+    $key = (string) Str::uuid();
+    WifiChangeRequest::factory()->recycle($otherRouter->user, $otherRouter)->create([
+        'idempotency_key' => $key,
+    ]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, ['idempotency_key' => $key]))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    expect(WifiChangeRequest::where('user_id', $user->id)->count())->toBe(1);
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
+test('submission for another customers router returns a validation error', function () {
     [$user] = wifiSettingsUserWithRouter();
     [, $otherRouter] = wifiSettingsUserWithRouter();
     Bus::fake([ApplyWifiConfiguration::class]);
 
     $this->actingAs($user)
         ->post(route('wifi.settings.store'), wifiSettingsPayload($otherRouter))
-        ->assertNotFound();
+        ->assertSessionHasErrors(['router_id' => 'The selected router is not available.']);
 
     expect(WifiChangeRequest::count())->toBe(0);
     Bus::assertNotDispatched(ApplyWifiConfiguration::class);
@@ -291,12 +318,13 @@ test('end to end mock submission reaches verified success', function () {
 });
 
 test('password toggle starts hidden and toggles without storing a password', function () {
-    Livewire::test('password-toggle')
-        ->assertSet('showPassword', false)
+    [$user] = wifiSettingsUserWithRouter();
+
+    $this->actingAs($user)
+        ->get(route('wifi.settings'))
+        ->assertOk()
         ->assertSeeHtml('type="password"')
-        ->call('togglePassword')
-        ->assertSet('showPassword', true)
-        ->assertSeeHtml('type="text"')
+        ->assertSeeHtml('x-data="{ showPassword: false }"')
         ->assertDontSeeHtml('VerySecretWifiPassword123!');
 });
 
