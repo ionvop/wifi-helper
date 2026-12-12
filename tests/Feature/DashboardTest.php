@@ -120,9 +120,10 @@ test('dashboard query count remains stable with multiple routers and requests', 
 
 test('dashboard hides ssid retrieval failures behind a customer safe message', function () {
     $user = User::factory()->active()->create();
-    Router::factory()->for($user)->online()->create();
+    $router = Router::factory()->for($user)->online()->create();
 
     $failingClient = Mockery::mock(GenieAcsClient::class);
+    $failingClient->shouldReceive('getDevice')->andThrow(new RuntimeException('NBI failure at /api/device'));
     $failingClient->shouldReceive('getWifiSettings')->andThrow(new RuntimeException('NBI failure at /api/device'));
     $this->app->instance(GenieAcsClient::class, $failingClient);
 
@@ -133,4 +134,27 @@ test('dashboard hides ssid retrieval failures behind a customer safe message', f
         ->assertDontSee('NBI failure')
         ->assertDontSee('/api/device')
         ->assertDontSee('passwordParameter');
+
+    expect($router->refresh()->status)->toBe(RouterStatus::Offline);
 });
+
+test('dashboard persists live router availability from genieacs', function (?bool $rawOnline, RouterStatus $expected) {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+
+    $client = Mockery::mock(GenieAcsClient::class);
+    $client->shouldReceive('getDevice')->once()->andReturn([
+        '_deviceId_' => $router->genieacs_device_id,
+        'online' => $rawOnline,
+    ]);
+    $client->shouldReceive('getWifiSettings')->once()->andReturn(['ssid' => 'Demo-WiFi']);
+    $this->app->instance(GenieAcsClient::class, $client);
+
+    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+
+    expect($router->refresh()->status)->toBe($expected);
+})->with([
+    'online' => [true, RouterStatus::Online],
+    'offline' => [false, RouterStatus::Offline],
+    'unknown' => [null, RouterStatus::Unknown],
+]);
