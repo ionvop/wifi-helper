@@ -82,19 +82,24 @@ test('duplicate job does not create a second genieacs task', function () {
     Bus::assertNotDispatched(MonitorGenieAcsTask::class);
 });
 
-test('submission failure marks request failed with a safe message', function () {
+test('transient submission failure preserves replay material and is retryable', function () {
     $request = applyJobRequest();
     $client = (new MockGenieAcsClient)->withConnectionFailure();
     $this->app->instance(GenieAcsClient::class, $client);
     Log::spy();
 
-    handleApplyJob($request);
+    try {
+        handleApplyJob($request);
+        $this->fail('Expected a GenieAcsException.');
+    } catch (GenieAcsException) {
+        // Expected: Laravel will retry the job.
+    }
 
     $request->refresh();
-    expect($request->status)->toBe(WifiRequestStatus::Failed)
-        ->and($request->error_message)->toBe('The Wi-Fi change could not be submitted. Please try again.')
-        ->and($request->completed_at)->not->toBeNull()
-        ->and($request->wifi_password_encrypted)->toBeNull();
+    expect($request->status)->toBe(WifiRequestStatus::Pending)
+        ->and($request->error_message)->toBeNull()
+        ->and($request->completed_at)->toBeNull()
+        ->and($request->wifi_password_encrypted)->not->toBeNull();
     Log::shouldHaveReceived('error')
         ->once()
         ->with('Wi-Fi configuration submission failed', Mockery::on(function (array $context) {
@@ -109,7 +114,11 @@ test('failure logs exclude credentials from exception messages', function () {
     $this->app->instance(GenieAcsClient::class, $client);
     Log::spy();
 
-    handleApplyJob($request);
+    try {
+        handleApplyJob($request);
+    } catch (GenieAcsException) {
+        // Expected: Laravel will retry the job.
+    }
 
     Log::shouldHaveReceived('error')
         ->once()
