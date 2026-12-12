@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Enums\WifiRequestStatus;
+use App\Exceptions\GenieAcsException;
 use App\Models\WifiChangeRequest;
 use App\Services\GenieACS\GenieAcsFailureLogger;
 use App\Services\GenieACS\GenieAcsService;
@@ -71,10 +72,10 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
 
         $router = $request->router()->first();
         $mapping = $router === null ? null : $routerService->resolveMapping($router);
-        $password = $passwordReplay->consume($request);
 
-        if ($router === null || $mapping === null || $password === null) {
+        if ($router === null || $mapping === null) {
             $configuration->markFailed($request, 'The Wi-Fi change could not be submitted. Please try again.');
+            $passwordReplay->forget($request);
 
             return;
         }
@@ -82,6 +83,15 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         $deviceId = $router->genieacs_device_id;
 
         if (! is_string($deviceId) || $deviceId === '') {
+            $configuration->markFailed($request, 'The Wi-Fi change could not be submitted. Please try again.');
+            $passwordReplay->forget($request);
+
+            return;
+        }
+
+        $password = $passwordReplay->consume($request);
+
+        if ($password === null) {
             $configuration->markFailed($request, 'The Wi-Fi change could not be submitted. Please try again.');
 
             return;
@@ -94,6 +104,15 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
                 'passwordParameter' => $mapping->password_parameter,
                 'password' => $password,
             ]);
+        } catch (GenieAcsException $exception) {
+            app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
+                'wifi_change_request_id' => $this->wifiChangeRequestId,
+                'request_id' => request()->headers->get('X-Request-ID'),
+            ]);
+
+            $passwordReplay->restore($request, $password);
+
+            throw $exception;
         } catch (Throwable $exception) {
             app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
                 'wifi_change_request_id' => $this->wifiChangeRequestId,
