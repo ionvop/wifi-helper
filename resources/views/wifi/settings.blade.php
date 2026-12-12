@@ -56,7 +56,7 @@
 
                 <div class="flex flex-col gap-2">
                     <label for="password" class="text-sm font-medium">{{ __('New Wi-Fi password') }}</label>
-                    <livewire:password-toggle />
+                    <x-password-toggle />
                     <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('8 to 63 printable characters.') }}</p>
                     @error('password')
                         <p id="password-error" class="text-sm text-red-600 dark:text-red-400" role="alert">{{ $message }}</p>
