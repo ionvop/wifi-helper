@@ -34,7 +34,7 @@
             <dd class="mt-1 text-sm font-medium">{{ $router->firmware_version ?? '—' }}</dd>
         </div>
         <div>
-            <dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Management status') }}</dt>
+            <dt class="text-sm text-slate-500 dark:text-slate-400">{{ __('Live management status') }}</dt>
             <dd class="mt-1 text-sm font-medium">{{ $statusLabel }}</dd>
         </div>
         <div>
