@@ -9,14 +9,13 @@
     ];
 @endphp
 
-<nav class="flex flex-wrap items-center gap-x-1 gap-y-2" aria-label="{{ __('Main navigation') }}">
+<nav class="flex flex-wrap items-center gap-1" aria-label="{{ __('Main navigation') }}">
     @foreach ($links as $link)
         <a
             href="{{ route($link['route']) }}"
             @class([
-                'rounded-md px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-slate-500',
-                'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' => request()->routeIs($link['pattern']),
-                'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800' => ! request()->routeIs($link['pattern']),
+                'btn btn-ghost btn-sm',
+                'btn-active' => request()->routeIs($link['pattern']),
             ])
             @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
         >
