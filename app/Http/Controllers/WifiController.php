@@ -29,6 +29,7 @@ class WifiController extends Controller
         /** @var Router|null $router */
         $router = Router::forUser($user)
             ->with('wifiChangeRequests')
+            ->latestFirst()
             ->first();
 
         $wifi = $router === null
