@@ -218,7 +218,7 @@ There is **no admin web interface**. Administrators work through Artisan/Tinker 
 3. Register router parameter mappings (which TR-069/TR-181 parameters hold SSID and password).
 4. Suspend or reactivate accounts.
 
-> **One router per customer is assumed.** The dashboard shows the customer's most recently created router; the Wi-Fi settings page uses their first. Assign exactly one router per customer unless you have verified multi-router behaviour.
+> **One router per customer is assumed.** The dashboard and Wi-Fi settings page both use the customer's most recently created router. Assign exactly one router per customer unless you have verified multi-router behaviour.
 
 ### 3.2 Creating a customer account
 
@@ -336,6 +336,7 @@ php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")-
 | `GENIEACS_RETRY_COUNT` | Retries after the first attempt | `3` |
 | `GENIEACS_RETRY_INTERVALS_SECONDS` | Comma-separated retry backoff | `10,30,60` |
 | `GENIEACS_PASSWORD_REPLAY_TTL_SECONDS` | Encrypted password retention window | `120` |
+| `GENIEACS_STALE_PENDING_TIMEOUT_SECONDS` | Age at which a `Pending` request is swept to `Timed out` | Retry budget (`100` with defaults) |
 | `TRUSTED_PROXIES` | Comma-separated proxy IPs | — |
 
 > **Never** expose GenieACS credentials to the browser. They are read only from server-side config.
@@ -354,6 +355,12 @@ Run this under a process supervisor (systemd, Supervisor, Laravel Cloud worker) 
 - `MonitorGenieAcsTask` — polls the task, verifies the SSID, then marks **Successful**, **Failed**, or **Timed out**.
 
 Retry backoff is 10s, 30s, 60s, owned by the queue's `$tries` and `$backoff`. The task deadline is derived from that retry budget, so all configured retries are reachable. Both jobs are unique per request, so duplicates are suppressed.
+
+A scheduled sweeper also runs every minute. It marks `Pending` requests older than `GENIEACS_STALE_PENDING_TIMEOUT_SECONDS` as **Timed out**, so a request cannot remain Pending forever when the worker never starts. Run the standard Laravel scheduler alongside the queue worker:
+
+```bash
+* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
+```
 
 ### 4.3 Switching from mock to real GenieACS
 
@@ -411,7 +418,7 @@ php artisan route:list --except-vendor
 php artisan migrate:fresh --seed
 ```
 
-Creates a demo customer: **username** `demo-customer`, **email** `test@example.com`, **password** `password`, with two routers and three historical requests, using the mock GenieACS driver.
+Creates a demo customer: **username** `demo-customer`, **email** `test@example.com`, **password** `password`, with one router and three historical requests, using the mock GenieACS driver.
 
 > The public landing page at `/` is still the framework default. Share the **`/login`** URL with customers.
 
@@ -464,9 +471,9 @@ stateDiagram-v2
 | `/wifi/history` | `wifi.requests.history` | Active customer |
 | `/account` | `account.show` | Active customer |
 | `/pwa/install` | `pwa.install` | Active customer |
-| `/offline.html` | `pwa.offline` | Public |
-| `/manifest.json`, `/service-worker.js`, `/icons/*` | PWA assets | Public |
 | `/up` | health check | Public |
+
+PWA assets (`/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/*`) are served directly from `public/` by the web server, not by Laravel routes.
 
 ### D. Data model quick reference
 
