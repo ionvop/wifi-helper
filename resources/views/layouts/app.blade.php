@@ -19,9 +19,9 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
-    <body class="min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+    <body class="min-h-screen bg-base-200 text-base-content antialiased">
         <div class="flex min-h-screen flex-col">
-            <header class="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <header class="border-b border-base-300 bg-base-100">
                 <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="flex items-center justify-between gap-4">
                         <a href="{{ route('home') }}" class="text-base font-semibold tracking-tight">
@@ -31,7 +31,7 @@
                         @auth
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
-                                <button type="submit" class="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 dark:text-slate-200 dark:hover:bg-slate-800">
+                                <button type="submit" class="btn btn-ghost btn-sm">
                                     {{ __('Log out') }}
                                 </button>
                             </form>
@@ -47,7 +47,7 @@
             <div
                 data-pwa-offline-warning
                 hidden
-                class="border-b border-amber-200 bg-amber-50 px-6 py-2 text-center text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-100"
+                class="alert alert-warning rounded-none border-0 px-6 py-2 text-center text-sm"
                 role="status"
             >
                 {{ __('You are offline. Wi-Fi changes cannot be submitted until the connection returns.') }}
@@ -56,14 +56,14 @@
             <div
                 data-pwa-update-banner
                 hidden
-                class="flex flex-wrap items-center justify-center gap-3 border-b border-slate-200 bg-slate-100 px-6 py-2 text-sm dark:border-slate-800 dark:bg-slate-900"
+                class="flex flex-wrap items-center justify-center gap-3 rounded-none border-0 bg-base-300 px-6 py-2 text-sm"
                 role="status"
             >
                 <span data-pwa-update-message>{{ __('A new version is available.') }}</span>
                 <button
                     type="button"
                     data-pwa-update-button
-                    class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-500 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+                    class="btn btn-primary btn-xs"
                 >
                     {{ __('Update now') }}
                 </button>
