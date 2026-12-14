@@ -26,24 +26,10 @@ class AddSecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        if ($request->user() !== null && ! $this->isStaticPwaAsset($request)) {
+        if ($request->user() !== null) {
             $response->headers->set('Cache-Control', 'no-store');
         }
 
         return $response;
-    }
-
-    /**
-     * Determine whether the request is for a public static PWA asset.
-     */
-    private function isStaticPwaAsset(Request $request): bool
-    {
-        return $request->is('build/assets/*')
-            || $request->is('icons/*')
-            || $request->is('favicon.*')
-            || $request->is('apple-touch-icon.png')
-            || $request->is('manifest.json')
-            || $request->is('service-worker.js')
-            || $request->is('offline.html');
     }
 }
