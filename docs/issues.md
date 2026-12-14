@@ -18,7 +18,7 @@
 
 # 2. Conflicting implementations / inconsistent logic
 
-### 2.1 🔴 Cross-tenant leak in the rate-limit query (real bug)
+### 2.1 ✅ Cross-tenant leak in the rate-limit query (fixed)
 
 `app/Http/Requests/ChangeWifiRequest.php` (~line 92):
 
@@ -38,9 +38,9 @@ $recentRequestCount = WifiChangeRequest::forUser($user)
 (user_id = ? AND submitted_at >= ?) OR (submitted_at IS NULL AND created_at >= ?)
 ```
 
-The second branch is **not scoped to the user** — it counts *every* customer's `submitted_at IS NULL` requests. The existing test (`wifi submission limits are isolated per customer`) passes only because it sets `submitted_at`. Fix: wrap the whole predicate in a closure.
+The second branch is **not scoped to the user** — it counts *every* customer's `submitted_at IS NULL` requests. The existing test (`wifi submission limits are isolated per customer`) passes only because it sets `submitted_at`. **Fixed:** the whole predicate is now wrapped in a closure so `forUser()` scopes both branches; regression test `unsubmitted requests from another customer do not consume the rate limit` covers the leak.
 
-### 2.2 🔴 Job dispatched inside an open transaction
+### 2.2 ✅ Job dispatched inside an open transaction (fixed)
 
 `app/Http/Controllers/WifiController.php::store()`:
 
@@ -48,9 +48,9 @@ The second branch is **not scoped to the user** — it counts *every* customer's
 $wifiChangeRequest = DB::transaction(function () { ... ApplyWifiConfiguration::dispatch(...); ... });
 ```
 
-`config/queue.php` has `'after_commit' => false` for the `database` connection. A worker can pop the job **before the transaction commits**, so `WifiChangeRequest::find($id)` returns `null`, the job returns early, and the request stays `Pending` forever. Tests don't catch this because `phpunit.xml` sets `QUEUE_CONNECTION=sync`. Fix: `->afterCommit()` on the dispatch, or set `after_commit => true`.
+`config/queue.php` has `'after_commit' => false` for the `database` connection. A worker can pop the job **before the transaction commits**, so `WifiChangeRequest::find($id)` returns `null`, the job returns early, and the request stays `Pending` forever. Tests don't catch this because `phpunit.xml` sets `QUEUE_CONNECTION=sync`. **Fixed:** the dispatch now uses `->afterCommit()`; the dispatch test asserts the flag on the queued job.
 
-### 2.3 🔴 Password visibility toggle is non-functional (FR-WEB-023)
+### 2.3 ✅ Password visibility toggle is non-functional (fixed; FR-WEB-023)
 
 `resources/views/components/password-toggle.blade.php` uses Alpine (`x-data`, `x-bind:type`). But:
 
@@ -58,7 +58,7 @@ $wifiChangeRequest = DB::transaction(function () { ... ApplyWifiConfiguration::d
 - `layouts/app.blade.php` has no `@livewireScripts`.
 - Livewire only auto-injects its bundle (which includes Alpine) when a component rendered — and `/wifi/settings` renders **no** Livewire component.
 
-So Alpine is absent on the settings page and the toggle does nothing. The test `password visibility toggle is client side only` only asserts the HTML attributes exist, so it passes while the feature is broken. Note `resources/views/components/⚡password-toggle.blade.php` is an **empty file** — the Livewire SFC was evidently emptied during the switch to Alpine.
+So Alpine is absent on the settings page and the toggle does nothing. The test `password visibility toggle is client side only` only asserts the HTML attributes exist, so it passes while the feature is broken. Note `resources/views/components/⚡password-toggle.blade.php` is an **empty file** — the Livewire SFC was evidently emptied during the switch to Alpine. **Fixed:** `@livewireStyles` and `@livewireScripts` are now in the shared layout, so Livewire's bundled Alpine loads on pages without Livewire components; the toggle test now asserts the script tag is present.
 
 ### 2.4 🔴 Page titles never render
 
@@ -164,9 +164,9 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 
 # 5. Suggested priority order
 
-1. Fix the `orWhere` precedence bug in `ChangeWifiRequest` (cross-tenant rate-limit leak).
-2. Dispatch `ApplyWifiConfiguration` after commit (or enable `after_commit`).
-3. Load Alpine (or restore the Livewire SFC) so the password toggle works.
+1. ✅ Fix the `orWhere` precedence bug in `ChangeWifiRequest` (cross-tenant rate-limit leak).
+2. ✅ Dispatch `ApplyWifiConfiguration` after commit (or enable `after_commit`).
+3. ✅ Load Alpine (or restore the Livewire SFC) so the password toggle works.
 4. Fix `@yield('title')` in the layout.
 5. Reconcile `timeout_seconds` vs `retry_intervals_seconds`, and pick one retry authority (internal `attempts` **or** queue `$tries`).
 6. Add `#[Hidden]` to `WifiChangeRequest` and drop password fields from `Fillable`.
