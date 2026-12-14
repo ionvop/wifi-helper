@@ -92,8 +92,8 @@ test('history never contains password fields', function () {
 
     $request = WifiChangeRequest::factory()->recycle($user, $router)->successful()->create([
         'requested_ssid' => 'Safe-History-WiFi',
-        'wifi_password_encrypted' => $password,
     ]);
+    $request->forceFill(['wifi_password_encrypted' => $password])->save();
 
     $response = $this->actingAs($user)
         ->get(route('wifi.requests.history'))
@@ -114,10 +114,10 @@ test('history json response never contains password fields', function () {
     [$user, $router] = historyRequestUser();
     $password = 'NeverShowThisInJson123!';
 
-    WifiChangeRequest::factory()->recycle($user, $router)->successful()->create([
+    $request = WifiChangeRequest::factory()->recycle($user, $router)->successful()->create([
         'requested_ssid' => 'Safe-Json-WiFi',
-        'wifi_password_encrypted' => $password,
     ]);
+    $request->forceFill(['wifi_password_encrypted' => $password])->save();
 
     $response = $this->actingAs($user)
         ->getJson(route('wifi.requests.history'))
