@@ -51,7 +51,7 @@ class GenieAcsApiClient implements GenieAcsClient
 
         $request = Http::baseUrl($baseUrl)
             ->connectTimeout((int) config('genieacs.connect_timeout', 10))
-            ->timeout((int) config('genieacs.timeout', 60))
+            ->timeout((int) config('genieacs.http_timeout_seconds', 60))
             ->acceptJson()
             ->asJson();
 
