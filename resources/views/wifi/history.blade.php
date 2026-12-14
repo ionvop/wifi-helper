@@ -22,7 +22,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                         @foreach ($requests as $request)
-                            <tr wire:key="request-{{ $request->id }}">
+                            <tr>
                                 <td class="py-3 pr-4">{{ $request->submitted_at?->format('Y-m-d H:i') ?? $request->created_at?->format('Y-m-d H:i') ?? '—' }}</td>
                                 <td class="py-3 pr-4">
                                     <a href="{{ route('wifi.requests.status', $request) }}" class="font-medium text-slate-900 underline dark:text-slate-100">
