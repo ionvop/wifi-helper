@@ -1,0 +1,176 @@
+# 1. Missing / partially-implemented SRS requirements
+
+| SRS ref | Requirement | Status |
+|---|---|---|
+| §4.5 | NBI "Retrieve devices" (list) `GET /devices` | ❌ Only `getDevice(id)` exists. No device-list operation. |
+| §4.5 | NBI "Retry task" `POST` | ⚠️ Implemented (`retryTask`) but **never called** by any app code — only tests. |
+| §3.4 FR-WEB-024 | "Router-specific parameter restrictions" in validation | ❌ `ChangeWifiRequest` validates SSID/password generically; `RouterParameterMapping` has no per-router SSID/password rules. |
+| §3.4 FR-WEB-024 | "SSID length" validation | ⚠️ Only `max:32`; no `min`, so a 1-character SSID is accepted. |
+| §3.5 FR-WEB-034 | Inform customer the request is "waiting for the router to become available" | ⚠️ Status page only shows the `Pending` label + "We are checking for updates automatically." No router-availability explanation. |
+| §4.1 | "Account/Profile — Customer account information" | ⚠️ `account/show.blade.php` is a placeholder ("will be available in a later phase"). |
+| §5.3 | `mac_address` on routers | ⚠️ Stored and fillable, but **never displayed** in `router-details.blade.php`. |
+| §7.2 NFR-WEB-015 | "appropriate rate limiting" | ⚠️ Only `throttle:login` exists. `POST /wifi/settings` has no route-level throttle (only business-rule checks). |
+| §7.3 NFR-WEB-021 | Statuses reflect actual execution state | ⚠️ No sweeper/scheduled task for requests stuck in `Pending` (e.g. worker down). `routes/console.php` only has `inspire`. |
+| §10.6 | Backup & recovery | ❌ Not implemented (documented as an ops task only). |
+| §9.3 | Manual PWA device testing | ⚠️ Outstanding (roadmap acknowledges). |
+
+---
+
+# 2. Conflicting implementations / inconsistent logic
+
+### 2.1 🔴 Cross-tenant leak in the rate-limit query (real bug)
+
+`app/Http/Requests/ChangeWifiRequest.php` (~line 92):
+
+```php
+$recentRequestCount = WifiChangeRequest::forUser($user)
+    ->where('submitted_at', '>=', now()->subMinutes(60))
+    ->orWhere(function ($query): void {
+        $query->whereNull('submitted_at')
+            ->where('created_at', '>=', now()->subMinutes(60));
+    })
+    ->count();
+```
+
+`forUser()` adds `where user_id = ?`. Because `AND` binds tighter than `OR`, the SQL becomes:
+
+```sql
+(user_id = ? AND submitted_at >= ?) OR (submitted_at IS NULL AND created_at >= ?)
+```
+
+The second branch is **not scoped to the user** — it counts *every* customer's `submitted_at IS NULL` requests. The existing test (`wifi submission limits are isolated per customer`) passes only because it sets `submitted_at`. Fix: wrap the whole predicate in a closure.
+
+### 2.2 🔴 Job dispatched inside an open transaction
+
+`app/Http/Controllers/WifiController.php::store()`:
+
+```php
+$wifiChangeRequest = DB::transaction(function () { ... ApplyWifiConfiguration::dispatch(...); ... });
+```
+
+`config/queue.php` has `'after_commit' => false` for the `database` connection. A worker can pop the job **before the transaction commits**, so `WifiChangeRequest::find($id)` returns `null`, the job returns early, and the request stays `Pending` forever. Tests don't catch this because `phpunit.xml` sets `QUEUE_CONNECTION=sync`. Fix: `->afterCommit()` on the dispatch, or set `after_commit => true`.
+
+### 2.3 🔴 Password visibility toggle is non-functional (FR-WEB-023)
+
+`resources/views/components/password-toggle.blade.php` uses Alpine (`x-data`, `x-bind:type`). But:
+
+- `resources/js/app.js` does **not** import Alpine.
+- `layouts/app.blade.php` has no `@livewireScripts`.
+- Livewire only auto-injects its bundle (which includes Alpine) when a component rendered — and `/wifi/settings` renders **no** Livewire component.
+
+So Alpine is absent on the settings page and the toggle does nothing. The test `password visibility toggle is client side only` only asserts the HTML attributes exist, so it passes while the feature is broken. Note `resources/views/components/⚡password-toggle.blade.php` is an **empty file** — the Livewire SFC was evidently emptied during the switch to Alpine.
+
+### 2.4 🔴 Page titles never render
+
+`layouts/app.blade.php` line 16:
+
+```blade
+<title>{{ $title ?? config('app.name', 'Laravel') }}</title>
+```
+
+Every view uses `@section('title', ...)`, but the layout never calls `@yield('title')`. `$title` is never defined, so **every page** shows the app name. The eight `@section('title')` calls are dead.
+
+### 2.5 🟠 Retry policy can never complete (timeout < total backoff)
+
+`config/genieacs.php`: `timeout_seconds = 60`, `retry_intervals_seconds = [10, 30, 60]` (100 s total).
+
+`MonitorGenieAcsTask` computes `deadline = submitted_at + 60s`. Polls land at ~0 s, 10 s, 40 s, then 100 s — which is already past the deadline. Result: the request always ends `TimedOut` before `attempts` reaches `$tries` (4). The `if ($request->attempts >= $this->tries)` branch is effectively **dead code**, and the roadmap's "3 retries at 10s/30s/60s" is unreachable.
+
+### 2.6 🟠 Two competing retry mechanisms with different terminal outcomes
+
+`MonitorGenieAcsTask` both `release()`s itself *and* declares `$tries = retry_count + 1`. The database queue driver counts `release()` as an attempt, so the queue's `failed()` handler (→ `markFailed`, status `Failed`) can fire before the internal cap (→ `markTimedOut`). The terminal status is therefore non-deterministic.
+
+### 2.7 🟠 Job timeout equals the HTTP timeout
+
+`ApplyWifiConfiguration` / `MonitorGenieAcsTask` set `$this->timeout = config('genieacs.timeout_seconds')` (60 s), while the HTTP client uses `config('genieacs.timeout')` (also 60 s). The job can be killed mid-request. The job timeout should exceed the HTTP timeout.
+
+### 2.8 🟠 Router selection is inconsistent between pages
+
+- `DashboardController`: `Router::forUser($user)->latest()->first()` → **newest** router.
+- `WifiController::create`: `Router::forUser($user)->first()` → **oldest** router.
+- `RouterSeeder` creates **two** routers for one user, so this divergence is visible in demo data — and it contradicts the manual's "One router per customer is assumed."
+
+### 2.9 🟠 `RouterInformationService` conflates "parameter read failed" with "router offline"
+
+```php
+} catch (Throwable) {
+    if ($router->status !== RouterStatus::Offline) {
+        $router->forceFill(['status' => RouterStatus::Offline->value])->save();
+    }
+```
+
+If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the router is still persisted as `Offline`. Also, this performs a **write during a GET request**, and the blanket `catch (Throwable)` would swallow a `QueryException` from that save.
+
+### 2.10 🟠 Login identity lowercasing vs. case-sensitive lookup
+
+`LoginRequest::prepareForValidation()` lowercases `identity`, then `AuthController` does `where('username', $identity)`. A username stored with uppercase characters can never authenticate, contradicting the manual's "case-insensitive" claim. Also `User::query()->where('username', $identity)->exists()` adds an extra query and creates a username-vs-email precedence quirk (acknowledged by a test).
+
+### 2.11 🟠 `request_id` is always `null` in job logs
+
+`ApplyWifiConfiguration` / `MonitorGenieAcsTask` log `request()->headers->get('X-Request-ID')`. In a queue worker there is no inbound HTTP request, so this is always `null` — yet `docs/manual.md` §4.4 promises "every exception context includes a `request_id`".
+
+### 2.12 🟠 GenieACS API client shapes don't match real NBI (Phase 10 risk)
+
+`GenieAcsApiClient` uses `/devices/{id}`, `/devices/{id}/parameters`, `/tasks/{id}`, `/tasks/{id}/retry`. Real GenieACS NBI uses query-string endpoints (`/devices/?query=...`, `/tasks/?query=...`), and `setParameterValues` expects `parameterValues` as `[name, value, type]` triples, not `{name, value}` objects. `GenieAcsService::getWifiSettings()` also expects a flat `ssid` key, but the NBI returns a nested parameter tree. `deviceIsOnline()` looks for `online`/`connected`/`reachable`, which GenieACS doesn't return (it exposes `_lastInform`). All of this will silently degrade to "SSID not available" / `Unknown` status against a real ACS.
+
+### 2.13 🟡 Roadmap/implementation mismatch
+
+`docs/roadmap.md` Phase 6 transition table says `Pending/Failed → Failed`, but `WifiConfigurationService::markFailed()` transitions from `[Pending, Processing]` only. Also Phase 4 says "password visibility toggle using a small Livewire component" — the implementation is Alpine.
+
+---
+
+# 3. Dead / redundant code
+
+| Location | Issue |
+|---|---|
+| `WifiController::store()` | `$wifiChangeRequest = DB::transaction(...)` — assigned, never used. |
+| `DashboardController`, `RouterController`, `WifiController::create` | `->with('wifiChangeRequests')` eager-loads a relation **no view uses** — an extra query per page. |
+| `resources/views/components/⚡password-toggle.blade.php` | Empty file. |
+| `resources/views/components/⚡request-status-poller.blade.php` | Inline markup after `?>` is dead — `render()` returns `livewire.request-status-poller`, which duplicates the same markup. |
+| `resources/views/components/request-summary.blade.php` | `use App\Enums\WifiRequestStatus;` — unused import. |
+| `resources/views/wifi/history.blade.php` | `wire:key="request-{{ $request->id }}"` on a `<tr>` in a non-Livewire page. |
+| `resources/views/wifi/settings.blade.php` | Inline `[data-pwa-offline-warning]` block is never toggled — `app.js` uses `querySelector` (first match = layout banner). |
+| `app/Models/User.php::initials()` | Never referenced anywhere (starter-kit leftover). |
+| `app/Models/User.php::active()` scope | Only used in `UserTest`; app code uses `isEligibleForWifiChanges()`. |
+| `Router::forUser()` / `WifiChangeRequest::forUser()` | `User\|int` union — the `int` branch is never used. |
+| `GenieAcsService::getWifiSettings()` | Returns `ssidParameter`, `passwordParameter`, `password` — **none consumed** (callers use only `ssid`; the mapping supplies the parameters). |
+| `GenieAcsService::retryTask()` / `GenieAcsClient::retryTask()` | Never called by app code. |
+| `RouterParameterMapping::data_model` | Stored, never read by any logic. |
+| `MockGenieAcsClient::withDeviceFound()`, `withWifiRetrievalSuccess()`, `withConnectionSuccess()` | Never used in tests. |
+| `bootstrap/app.php` | `$middleware->alias(['active' => EnsureActiveAccount::class])` — routes use the class directly; alias unused. |
+| `EnsureActiveAccount` | The `! $user instanceof User` guest branch is unreachable — `auth` runs first. |
+| `routes/web.php` | `/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/{icon}` routes are **shadowed by the static files in `public/`** (`.htaccess` has `RewriteCond %{REQUEST_FILENAME} !-f`). They only run in tests, so `Service-Worker-Allowed` is never actually sent in production. `public/offline.html` also duplicates `resources/views/offline.blade.php`. |
+| `routes/web.php` `/icons/{icon}` | Double validation: both `preg_match()` and `->where()`. |
+| `resources/views/welcome.blade.php` | Default Laravel starter page still served at `/` (with a huge inline CSS fallback). |
+| `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | Starter-kit leftovers (`expect(true)->toBeTrue()`). |
+| `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | `SAFE_COLUMNS` duplicated **three times** — should be a model constant/scope. |
+| `config/genieacs.php` | `retry_intervals_seconds` hardcoded while `retry_count` is env-configurable. |
+| `config/genieacs.php` | `timeout` (HTTP) and `timeout_seconds` (task) both default to 60 — confusingly similar names. |
+| `AppServiceProvider` | `Password::defaults(...)` with `uncompromised()` — no password-change feature exists. |
+
+---
+
+# 4. Additional security / robustness notes
+
+1. **`WifiChangeRequest` has no `#[Hidden]`** for `wifi_password_encrypted` / `wifi_password_expires_at`, and both are in `#[Fillable]`. Any accidental `toArray()`/`toJson()` (or `create()` with user input) would expose the decrypted password. The `encrypted` cast decrypts on read, so this is a real exposure path. Add `#[Hidden([...])]` and remove them from `Fillable`.
+2. **`DatabaseSeeder` creates `test@example.com` / `password`** — running `migrate --seed` in production would provision a known-credential account.
+3. **Synchronous GenieACS calls on page render** — `DashboardController`, `RouterController`, and `WifiController::create` each make 2 blocking NBI calls (up to 60 s each) inside the request. This directly conflicts with NFR-WEB-001 (3 s page load).
+4. **`ShouldBeUnique` without `uniqueFor`** relies on the cache lock driver; with `CACHE_STORE=array`/`file` uniqueness is weak.
+5. **`MockGenieAcsClient` is bound with `bind`, not `singleton`** — state (applied SSID) resets between resolutions, so a real queued (non-`sync`) run would fail SSID verification.
+6. **`manifest.json`** marks the same PNG as `"any maskable"` — Chrome warns maskable icons need safe-zone padding.
+7. **`composer.json`** declares `"php": "^8.3"` while `AGENTS.md` states PHP 8.4.
+
+---
+
+# 5. Suggested priority order
+
+1. Fix the `orWhere` precedence bug in `ChangeWifiRequest` (cross-tenant rate-limit leak).
+2. Dispatch `ApplyWifiConfiguration` after commit (or enable `after_commit`).
+3. Load Alpine (or restore the Livewire SFC) so the password toggle works.
+4. Fix `@yield('title')` in the layout.
+5. Reconcile `timeout_seconds` vs `retry_intervals_seconds`, and pick one retry authority (internal `attempts` **or** queue `$tries`).
+6. Add `#[Hidden]` to `WifiChangeRequest` and drop password fields from `Fillable`.
+7. Unify router selection (`latest()` vs `first()`) and fix `RouterSeeder` to one router.
+8. Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
+9. Add a scheduled sweeper for stale `Pending` requests.
+10. Clean up the dead code listed in §3.
