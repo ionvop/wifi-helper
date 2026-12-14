@@ -28,20 +28,25 @@ return [
     'username' => env('GENIEACS_USERNAME'),
     'password' => env('GENIEACS_PASSWORD'),
     'connect_timeout' => env('GENIEACS_CONNECT_TIMEOUT', 10),
-    'timeout' => env('GENIEACS_TIMEOUT', 60),
+    'http_timeout_seconds' => env('GENIEACS_HTTP_TIMEOUT_SECONDS', 60),
 
     /*
     |--------------------------------------------------------------------------
     | Task Timing
     |--------------------------------------------------------------------------
     |
-    | Business values recorded in the Phase 0 decision record.
+    | Business values recorded in the Phase 0 decision record. The task
+    | deadline is derived from the retry budget so every configured retry
+    | is reachable before the request times out.
     |
     */
 
-    'timeout_seconds' => env('GENIEACS_TASK_TIMEOUT_SECONDS', 60),
+    'task_timeout_seconds' => env('GENIEACS_TASK_TIMEOUT_SECONDS', 60),
     'retry_count' => env('GENIEACS_RETRY_COUNT', 3),
-    'retry_intervals_seconds' => [10, 30, 60],
+    'retry_intervals_seconds' => array_map(
+        'intval',
+        explode(',', (string) env('GENIEACS_RETRY_INTERVALS_SECONDS', '10,30,60')),
+    ),
     'password_replay_ttl_seconds' => env('GENIEACS_PASSWORD_REPLAY_TTL_SECONDS', 120),
 
 ];
