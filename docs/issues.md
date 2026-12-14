@@ -60,7 +60,7 @@ $wifiChangeRequest = DB::transaction(function () { ... ApplyWifiConfiguration::d
 
 So Alpine is absent on the settings page and the toggle does nothing. The test `password visibility toggle is client side only` only asserts the HTML attributes exist, so it passes while the feature is broken. Note `resources/views/components/⚡password-toggle.blade.php` is an **empty file** — the Livewire SFC was evidently emptied during the switch to Alpine. **Fixed:** `@livewireStyles` and `@livewireScripts` are now in the shared layout, so Livewire's bundled Alpine loads on pages without Livewire components; the toggle test now asserts the script tag is present.
 
-### 2.4 🔴 Page titles never render
+### 2.4 ✅ Page titles never render (fixed)
 
 `layouts/app.blade.php` line 16:
 
@@ -70,17 +70,17 @@ So Alpine is absent on the settings page and the toggle does nothing. The test `
 
 Every view uses `@section('title', ...)`, but the layout never calls `@yield('title')`. `$title` is never defined, so **every page** shows the app name. The eight `@section('title')` calls are dead.
 
-### 2.5 🟠 Retry policy can never complete (timeout < total backoff)
+### 2.5 ✅ Retry policy can never complete (fixed; timeout < total backoff)
 
 `config/genieacs.php`: `timeout_seconds = 60`, `retry_intervals_seconds = [10, 30, 60]` (100 s total).
 
 `MonitorGenieAcsTask` computes `deadline = submitted_at + 60s`. Polls land at ~0 s, 10 s, 40 s, then 100 s — which is already past the deadline. Result: the request always ends `TimedOut` before `attempts` reaches `$tries` (4). The `if ($request->attempts >= $this->tries)` branch is effectively **dead code**, and the roadmap's "3 retries at 10s/30s/60s" is unreachable.
 
-### 2.6 🟠 Two competing retry mechanisms with different terminal outcomes
+### 2.6 ✅ Two competing retry mechanisms with different terminal outcomes (fixed)
 
 `MonitorGenieAcsTask` both `release()`s itself *and* declares `$tries = retry_count + 1`. The database queue driver counts `release()` as an attempt, so the queue's `failed()` handler (→ `markFailed`, status `Failed`) can fire before the internal cap (→ `markTimedOut`). The terminal status is therefore non-deterministic.
 
-### 2.7 🟠 Job timeout equals the HTTP timeout
+### 2.7 ✅ Job timeout equals the HTTP timeout (fixed)
 
 `ApplyWifiConfiguration` / `MonitorGenieAcsTask` set `$this->timeout = config('genieacs.timeout_seconds')` (60 s), while the HTTP client uses `config('genieacs.timeout')` (also 60 s). The job can be killed mid-request. The job timeout should exceed the HTTP timeout.
 
@@ -144,15 +144,15 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 | `resources/views/welcome.blade.php` | Default Laravel starter page still served at `/` (with a huge inline CSS fallback). |
 | `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | Starter-kit leftovers (`expect(true)->toBeTrue()`). |
 | `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | `SAFE_COLUMNS` duplicated **three times** — should be a model constant/scope. |
-| `config/genieacs.php` | `retry_intervals_seconds` hardcoded while `retry_count` is env-configurable. |
-| `config/genieacs.php` | `timeout` (HTTP) and `timeout_seconds` (task) both default to 60 — confusingly similar names. |
+| `config/genieacs.php` | ✅ `retry_intervals_seconds` is now env-configurable. |
+| `config/genieacs.php` | ✅ `timeout` renamed to `http_timeout_seconds`; `timeout_seconds` renamed to `task_timeout_seconds`. |
 | `AppServiceProvider` | `Password::defaults(...)` with `uncompromised()` — no password-change feature exists. |
 
 ---
 
 # 4. Additional security / robustness notes
 
-1. **`WifiChangeRequest` has no `#[Hidden]`** for `wifi_password_encrypted` / `wifi_password_expires_at`, and both are in `#[Fillable]`. Any accidental `toArray()`/`toJson()` (or `create()` with user input) would expose the decrypted password. The `encrypted` cast decrypts on read, so this is a real exposure path. Add `#[Hidden([...])]` and remove them from `Fillable`.
+1. ✅ **`WifiChangeRequest` now hides password replay fields** (fixed): `wifi_password_encrypted` / `wifi_password_expires_at` are `#[Hidden]` and no longer in `#[Fillable]`.
 2. **`DatabaseSeeder` creates `test@example.com` / `password`** — running `migrate --seed` in production would provision a known-credential account.
 3. **Synchronous GenieACS calls on page render** — `DashboardController`, `RouterController`, and `WifiController::create` each make 2 blocking NBI calls (up to 60 s each) inside the request. This directly conflicts with NFR-WEB-001 (3 s page load).
 4. **`ShouldBeUnique` without `uniqueFor`** relies on the cache lock driver; with `CACHE_STORE=array`/`file` uniqueness is weak.
@@ -167,9 +167,9 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 1. ✅ Fix the `orWhere` precedence bug in `ChangeWifiRequest` (cross-tenant rate-limit leak).
 2. ✅ Dispatch `ApplyWifiConfiguration` after commit (or enable `after_commit`).
 3. ✅ Load Alpine (or restore the Livewire SFC) so the password toggle works.
-4. Fix `@yield('title')` in the layout.
-5. Reconcile `timeout_seconds` vs `retry_intervals_seconds`, and pick one retry authority (internal `attempts` **or** queue `$tries`).
-6. Add `#[Hidden]` to `WifiChangeRequest` and drop password fields from `Fillable`.
+4. ✅ Fix `@yield('title')` in the layout.
+5. ✅ Reconcile `timeout_seconds` vs `retry_intervals_seconds`, and pick one retry authority (internal `attempts` **or** queue `$tries`). Queue `$tries` is now the single authority.
+6. ✅ Add `#[Hidden]` to `WifiChangeRequest` and drop password fields from `Fillable`.
 7. Unify router selection (`latest()` vs `first()`) and fix `RouterSeeder` to one router.
 8. Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
 9. Add a scheduled sweeper for stale `Pending` requests.
