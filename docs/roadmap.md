@@ -18,7 +18,7 @@ The roadmap is written against the current repository baseline:
 - PHP 8.4 runtime per project guidelines; Composer currently allows `^8.3`.
 - Pest 5, Pint, Larastan/PHPStan, Tailwind CSS 4, Vite, Livewire 4, and Blaze are available.
 - SQLite is the configured database; the default `jobs` table already exists for the database queue driver.
-- Only the default `users` migration and a placeholder `welcome` route exist today.
+- The default `users` migration exists today; `/` redirects to the authenticated dashboard.
 
 The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Blade-first customer UI with Livewire/Blaze for status polling and form state. Do not add new dependencies without approval.
 
