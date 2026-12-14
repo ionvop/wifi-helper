@@ -135,23 +135,9 @@ class MockGenieAcsClient implements GenieAcsClient
         ];
     }
 
-    public function withDeviceFound(): static
-    {
-        $this->deviceFound = true;
-
-        return $this;
-    }
-
     public function withMissingDevice(): static
     {
         $this->deviceFound = false;
-
-        return $this;
-    }
-
-    public function withWifiRetrievalSuccess(): static
-    {
-        $this->wifiRetrievalSucceeds = true;
 
         return $this;
     }
@@ -187,13 +173,6 @@ class MockGenieAcsClient implements GenieAcsClient
     public function withConnectionFailure(): static
     {
         $this->connectionFails = true;
-
-        return $this;
-    }
-
-    public function withConnectionSuccess(): static
-    {
-        $this->connectionFails = false;
 
         return $this;
     }
