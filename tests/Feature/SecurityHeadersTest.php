@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Config;
 
 test('responses include conservative security headers', function () {
     $this->get('/')
-        ->assertOk()
+        ->assertRedirect(route('dashboard'))
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
         ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -21,7 +21,7 @@ test('production responses include hsts and force https urls', function () {
     $this->app['url']->forceHttps();
 
     $this->get('/')
-        ->assertOk()
+        ->assertRedirect(route('dashboard'))
         ->assertHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
     expect((string) route('home'))->toStartWith('https://');
