@@ -450,11 +450,11 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Tests**
 
-- Manifest route returns valid JSON with required fields.
-- Icons are reachable and have valid dimensions.
-- Service worker is served from the root scope.
+- Manifest file contains valid JSON with required fields.
+- Icon files are present and have valid dimensions.
+- Service worker file is present at the root scope.
 - Service worker registration script is present.
-- Offline page is reachable and contains a clear message.
+- Offline page file is present and contains a clear message.
 - Sensitive pages are not cached by service worker rules.
 - Manual checks on Chrome Android, Safari iOS, Chrome desktop, Edge, and Safari macOS.
 
@@ -562,7 +562,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - GenieACS driver and credentials
 2. Run migrations and seed required router parameter mappings.
 3. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=60`; use a process supervisor in production.
-4. Configure scheduled tasks if periodic cleanup or monitoring is used.
+4. Configure the Laravel scheduler cron entry so the stale `Pending` request sweeper runs every minute.
 5. Configure backups for the SQLite database and uploaded assets.
 6. Configure HTTPS, domain, and PWA asset serving.
 7. Configure failed-job monitoring and log rotation.
