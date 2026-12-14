@@ -61,6 +61,7 @@ test('password visibility toggle is client side only', function () {
     $response->assertOk()
         ->assertSee('x-data="{ showPassword: false }"', false)
         ->assertSee('x-on:click="showPassword = ! showPassword"', false)
+        ->assertSee('/livewire-', false)
         ->assertDontSee('wire:click="togglePassword"', false);
 });
 
@@ -85,7 +86,8 @@ test('valid submission creates a pending request and dispatches the job', functi
         ->and($request->submitted_at)->not->toBeNull();
 
     Bus::assertDispatched(ApplyWifiConfiguration::class, function (ApplyWifiConfiguration $job) use ($request): bool {
-        return $job->wifiChangeRequestId === $request->id;
+        return $job->wifiChangeRequestId === $request->id
+            && $job->afterCommit === true;
     });
 });
 
@@ -196,6 +198,26 @@ test('wifi submission limits are isolated per customer', function () {
     for ($attempt = 0; $attempt < 5; $attempt++) {
         WifiChangeRequest::factory()->for($otherRouter->user)->for($otherRouter)->create([
             'submitted_at' => now()->subMinutes(5),
+        ]);
+    }
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    expect(WifiChangeRequest::where('user_id', $user->id)->count())->toBe(1);
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
+test('unsubmitted requests from another customer do not consume the rate limit', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    [, $otherRouter] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        WifiChangeRequest::factory()->for($otherRouter->user)->for($otherRouter)->pending()->create([
+            'created_at' => now()->subMinutes(5),
         ]);
     }
 
