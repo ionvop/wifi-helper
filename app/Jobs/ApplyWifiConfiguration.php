@@ -47,7 +47,7 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         $intervals = config('genieacs.retry_intervals_seconds', [10, 30, 60]);
         $this->backoff = is_array($intervals) ? array_values(array_map('intval', $intervals)) : [10, 30, 60];
 
-        $timeout = config('genieacs.timeout_seconds', 60);
+        $timeout = config('genieacs.task_timeout_seconds', 60);
         $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 60;
     }
 
