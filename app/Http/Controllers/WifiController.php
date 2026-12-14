@@ -63,7 +63,7 @@ class WifiController extends Controller
             ]);
 
             $passwordReplay->store($wifiChangeRequest, $request->string('password')->toString());
-            ApplyWifiConfiguration::dispatch($wifiChangeRequest->id);
+            ApplyWifiConfiguration::dispatch($wifiChangeRequest->id)->afterCommit();
 
             return $wifiChangeRequest;
         });
