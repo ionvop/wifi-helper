@@ -274,8 +274,8 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 1. Add `config/genieacs.php` with:
    - `driver` (`mock` or `api`; `mock` is the default for development and CI)
    - `base_url`, `nbi_port`, `username`, `password`
-   - `connect_timeout`, `timeout`
-   - `timeout_seconds` defaulting to 60
+   - `connect_timeout`, `http_timeout_seconds`
+   - `task_timeout_seconds` defaulting to 60
    - `retry_count` defaulting to 3 and `retry_intervals_seconds` defaulting to `[10, 30, 60]`
 2. Define `App\Services\GenieACS\Contracts\GenieAcsClient` with:
    - `getDevice(string $deviceId): array`
@@ -328,7 +328,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - Interpret task state into `Pending`, `Processing`, `Successful`, `Failed`, or `TimedOut`.
    - Verify applied SSID through `getWifiSettings()` before marking `Successful`.
    - Set `completed_at` only on terminal states.
-   - Respect maximum attempts and configured timeout.
+   - Respect the queue-owned maximum attempts and the derived task deadline.
 3. Define the status transition rules explicitly:
 
    | From | To | Trigger |
@@ -340,9 +340,9 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    | Processing | TimedOut | Deadline exceeded |
 
 4. Add controlled retry behavior:
-   - Track `attempts`.
+   - Let the queue's `$tries` and `$backoff` own the retry budget; the `attempts` column is informational only.
    - Use the configured 10s, 30s, and 60s retry intervals, with at most 3 retries after the initial attempt.
-   - Enforce the configured 60-second task timeout.
+   - Derive the task deadline from the retry budget so every configured retry is reachable.
    - Check existing task state before retrying uncertain operations.
    - Never retry indefinitely.
 5. Add encrypted, short-lived retry storage only if password replay is required; delete it on terminal status.
