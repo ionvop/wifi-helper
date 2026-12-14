@@ -27,8 +27,6 @@ class WifiChangeRequestFactory extends Factory
             'requested_ssid' => 'Demo-WiFi-'.fake()->numerify('##'),
             'status' => WifiRequestStatus::Pending,
             'error_message' => null,
-            'wifi_password_encrypted' => null,
-            'wifi_password_expires_at' => null,
             'attempts' => 0,
             'idempotency_key' => null,
             'submitted_at' => null,
