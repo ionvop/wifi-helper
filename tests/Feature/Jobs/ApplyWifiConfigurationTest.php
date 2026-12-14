@@ -136,7 +136,7 @@ test('failure logs exclude credentials from exception messages', function () {
 test('job retry settings come from configuration', function () {
     config()->set('genieacs.retry_count', 2);
     config()->set('genieacs.retry_intervals_seconds', [5, 15, 30]);
-    config()->set('genieacs.timeout_seconds', 45);
+    config()->set('genieacs.task_timeout_seconds', 45);
 
     $job = new ApplyWifiConfiguration(1);
 
