@@ -49,4 +49,20 @@ return [
     ),
     'password_replay_ttl_seconds' => env('GENIEACS_PASSWORD_REPLAY_TTL_SECONDS', 120),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Stale Pending Request Sweeper
+    |--------------------------------------------------------------------------
+    |
+    | Pending requests older than this budget are timed out by the scheduled
+    | sweeper. The default matches the task deadline derived from the retry
+    | budget so a worker that never starts cannot remain Pending forever.
+    |
+    */
+
+    'stale_pending_timeout_seconds' => env(
+        'GENIEACS_STALE_PENDING_TIMEOUT_SECONDS',
+        max(array_sum(explode(',', (string) env('GENIEACS_RETRY_INTERVALS_SECONDS', '10,30,60'))), (int) env('GENIEACS_TASK_TIMEOUT_SECONDS', 60)),
+    ),
+
 ];
