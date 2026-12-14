@@ -139,7 +139,7 @@ test('history query count remains stable with many requests', function () {
     try {
         $this->actingAs($user)->get(route('wifi.requests.history'))->assertOk();
 
-        $queryCount = count(DB::getQueryLog());
+        $queryCount = count((array) DB::getQueryLog());
     } finally {
         DB::disableQueryLog();
     }
