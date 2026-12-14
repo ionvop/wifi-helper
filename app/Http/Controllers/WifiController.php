@@ -28,7 +28,6 @@ class WifiController extends Controller
 
         /** @var Router|null $router */
         $router = Router::forUser($user)
-            ->with('wifiChangeRequests')
             ->latestFirst()
             ->first();
 
@@ -52,7 +51,7 @@ class WifiController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $wifiChangeRequest = DB::transaction(function () use ($request, $user, $passwordReplay): WifiChangeRequest {
+        DB::transaction(function () use ($request, $user, $passwordReplay): void {
             $wifiChangeRequest = WifiChangeRequest::create([
                 'router_id' => $request->integer('router_id'),
                 'user_id' => $user->id,
@@ -65,8 +64,6 @@ class WifiController extends Controller
 
             $passwordReplay->store($wifiChangeRequest, $request->string('password')->toString());
             ApplyWifiConfiguration::dispatch($wifiChangeRequest->id)->afterCommit();
-
-            return $wifiChangeRequest;
         });
 
         return redirect()->route('wifi.requests.status')
