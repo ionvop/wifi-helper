@@ -140,7 +140,7 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 | `EnsureActiveAccount` | ✅ Unreachable guest branch removed; `auth` still handles guests with the existing 401/redirect behavior. |
 | `routes/web.php` | ✅ Shadowed `/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/{icon}` routes removed; static files in `public/` remain canonical. |
 | `routes/web.php` `/icons/{icon}` | ✅ Removed with the shadowed PWA routes, eliminating the double validation. |
-| `resources/views/welcome.blade.php` | ✅ Reviewed and retained: `/` is covered by `SecurityHeadersTest` and `route('home')` links; replacing it is a separate product decision. |
+| `resources/views/welcome.blade.php` | ✅ Removed: `/` now redirects to `/dashboard` as the named `home` route; `route('home')` links and `SecurityHeadersTest` remain covered. |
 | `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | ✅ Starter-kit tests deleted; `SecurityHeadersTest` still covers `/` returning 200. |
 | `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | ✅ Duplication removed via `WifiChangeRequest::SAFE_COLUMNS`; all three consumers use the model constant. |
 | `config/genieacs.php` | ✅ `retry_intervals_seconds` is now env-configurable. |
