@@ -7,24 +7,6 @@ use Livewire\Component;
 
 new class extends Component
 {
-    /**
-     * The columns that are safe to expose to customers.
-     *
-     * @var list<string>
-     */
-    private const SAFE_COLUMNS = [
-        'id',
-        'router_id',
-        'user_id',
-        'requested_ssid',
-        'status',
-        'error_message',
-        'submitted_at',
-        'completed_at',
-        'created_at',
-        'updated_at',
-    ];
-
     public int $wifiChangeRequestId;
 
     public ?int $userId = null;
@@ -38,7 +20,7 @@ new class extends Component
 
         $this->userId = $user->id;
         $this->wifiChangeRequest = WifiChangeRequest::forUser($this->userId)
-            ->select(self::SAFE_COLUMNS)
+            ->select(WifiChangeRequest::SAFE_COLUMNS)
             ->findOrFail($wifiChangeRequestId);
     }
 
@@ -49,7 +31,7 @@ new class extends Component
         }
 
         $this->wifiChangeRequest = WifiChangeRequest::forUser($this->userId)
-            ->select(self::SAFE_COLUMNS)
+            ->select(WifiChangeRequest::SAFE_COLUMNS)
             ->findOrFail($this->wifiChangeRequestId);
     }
 
@@ -61,19 +43,3 @@ new class extends Component
     }
 };
 ?>
-
-<div @if ($wifiChangeRequest?->status?->isActive()) wire:poll.3000ms="refreshStatus" @endif>
-    @if ($wifiChangeRequest === null)
-        <p class="mt-6 text-sm text-slate-600 dark:text-slate-400" role="status">
-            {{ __('This request is no longer available.') }}
-        </p>
-    @else
-        @include('wifi.partials.request-status-details', ['wifiChangeRequest' => $wifiChangeRequest])
-
-        @if ($wifiChangeRequest->status->isActive())
-            <p class="mt-4 text-sm text-slate-600 dark:text-slate-400" role="status">
-                {{ __('We are checking for updates automatically.') }}
-            </p>
-        @endif
-    @endif
-</div>
