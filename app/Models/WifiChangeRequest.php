@@ -36,6 +36,24 @@ use Illuminate\Support\Carbon;
 #[Hidden(['wifi_password_encrypted', 'wifi_password_expires_at'])]
 class WifiChangeRequest extends Model
 {
+    /**
+     * The columns that are safe to expose to customers.
+     *
+     * @var list<string>
+     */
+    public const SAFE_COLUMNS = [
+        'id',
+        'router_id',
+        'user_id',
+        'requested_ssid',
+        'status',
+        'error_message',
+        'submitted_at',
+        'completed_at',
+        'created_at',
+        'updated_at',
+    ];
+
     /** @use HasFactory<WifiChangeRequestFactory> */
     use HasFactory;
 
