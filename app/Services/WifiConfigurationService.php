@@ -47,6 +47,16 @@ class WifiConfigurationService
     }
 
     /**
+     * Mark a stale pending request as timed out.
+     */
+    public function markStalePendingTimedOut(WifiChangeRequest $request): bool
+    {
+        return $this->transition($request, WifiRequestStatus::Pending, WifiRequestStatus::TimedOut, [
+            'error_message' => 'The Wi-Fi change took too long. Please try again.',
+        ]);
+    }
+
+    /**
      * Record a nonterminal poll attempt.
      */
     public function recordAttempt(WifiChangeRequest $request, WifiRequestStatus $status): bool
