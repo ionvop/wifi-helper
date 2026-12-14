@@ -21,7 +21,7 @@ class DashboardController extends Controller
 
         $router = Router::forUser($user)
             ->with('wifiChangeRequests')
-            ->latest()
+            ->latestFirst()
             ->first();
 
         $latestRequest = WifiChangeRequest::forUser($user)
