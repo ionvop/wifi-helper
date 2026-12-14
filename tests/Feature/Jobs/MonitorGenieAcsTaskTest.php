@@ -42,7 +42,7 @@ test('pending task remains processing without false success', function () {
     $job = new MonitorGenieAcsTask($request->id);
     $queueJob = Mockery::mock(Job::class);
     $queueJob->shouldReceive('attempts')->andReturn(1);
-    $queueJob->shouldReceive('release')->once()->with(30);
+    $queueJob->shouldReceive('release')->once()->with(10);
     $job->setJob($queueJob);
 
     $job->handle(
@@ -54,29 +54,19 @@ test('pending task remains processing without false success', function () {
     $request->refresh();
     expect($request->status)->toBe(WifiRequestStatus::Processing)
         ->and($request->completed_at)->toBeNull()
-        ->and($request->attempts)->toBe(2);
+        ->and($request->attempts)->toBe(1);
 });
 
-test('retry cap marks request timed out before recording another attempt', function () {
+test('queue exhaustion marks request timed out', function () {
     $request = monitorJobRequest();
-    $request->forceFill(['attempts' => 4])->save();
     $client = (new MockGenieAcsClient)->withTaskStatus('pending');
     $this->app->instance(GenieAcsClient::class, $client);
     $job = new MonitorGenieAcsTask($request->id);
-    $queueJob = Mockery::mock(Job::class);
-    $queueJob->shouldReceive('attempts')->andReturn(5);
-    $queueJob->shouldNotReceive('release');
-    $job->setJob($queueJob);
 
-    $job->handle(
-        app(GenieAcsService::class),
-        app(WifiConfigurationService::class),
-        app(WifiPasswordReplayService::class),
-    );
+    $job->failed(new RuntimeException('Queue attempts exhausted.'));
 
     $request->refresh();
     expect($request->status)->toBe(WifiRequestStatus::TimedOut)
-        ->and($request->attempts)->toBe(4)
         ->and($request->completed_at)->not->toBeNull();
 });
 
@@ -127,7 +117,7 @@ test('failed task marks request failed with a safe message', function () {
 
 test('timeout marks request timed out', function () {
     $request = monitorJobRequest();
-    $request->forceFill(['submitted_at' => now()->subSeconds(61)])->save();
+    $request->forceFill(['submitted_at' => now()->subSeconds(101)])->save();
     $client = (new MockGenieAcsClient)->withTaskStatus('queued');
     $this->app->instance(GenieAcsClient::class, $client);
 
