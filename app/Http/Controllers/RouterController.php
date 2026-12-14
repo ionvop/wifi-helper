@@ -21,7 +21,6 @@ class RouterController extends Controller
 
         /** @var Router $ownedRouter */
         $ownedRouter = Router::forUser($user)
-            ->with('wifiChangeRequests')
             ->findOrFail($router->id);
 
         $latestRequest = WifiChangeRequest::forUser($user)
