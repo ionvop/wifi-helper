@@ -3,13 +3,15 @@
 @section('title', __('Account').' - '.config('app.name', 'Laravel'))
 
 @section('content')
-    <div class="mx-auto w-full max-w-3xl rounded-xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 class="text-2xl font-semibold tracking-tight">{{ __('Account') }}</h1>
-        <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
-            {{ __('Detailed account management will be available in a later phase.') }}
-        </p>
-        <p class="mt-6 text-sm">
-            <a href="{{ route('dashboard') }}" class="font-medium text-slate-900 underline dark:text-slate-100">{{ __('Back to dashboard') }}</a>
-        </p>
+    <div class="card mx-auto w-full max-w-3xl border border-base-300 bg-base-100 shadow-sm">
+        <div class="card-body">
+            <h1 class="text-2xl font-semibold tracking-tight">{{ __('Account') }}</h1>
+            <p class="mt-3 text-sm text-base-content/60">
+                {{ __('Detailed account management will be available in a later phase.') }}
+            </p>
+            <p class="mt-6 text-sm">
+                <a href="{{ route('dashboard') }}" class="link link-primary font-medium">{{ __('Back to dashboard') }}</a>
+            </p>
+        </div>
     </div>
 @endsection
