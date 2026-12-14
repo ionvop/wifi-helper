@@ -7,15 +7,12 @@ use App\Enums\AccountStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -71,28 +68,5 @@ class User extends Authenticatable
     public function wifiChangeRequests(): HasMany
     {
         return $this->hasMany(WifiChangeRequest::class);
-    }
-
-    /**
-     * Scope a query to only include active accounts.
-     *
-     * @param  Builder<$this>  $query
-     */
-    #[Scope]
-    protected function active(Builder $query): void
-    {
-        $query->where('status', AccountStatus::Active->value);
-    }
-
-    /**
-     * Get the user's initials
-     */
-    public function initials(): string
-    {
-        $initials = Str::initials($this->name, true);
-
-        return Str::length($initials) > 1
-            ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
-            : $initials;
     }
 }
