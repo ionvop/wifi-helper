@@ -14,7 +14,7 @@ beforeEach(function () {
     config()->set('genieacs.username', 'nbi-user');
     config()->set('genieacs.password', 'secret-password');
     config()->set('genieacs.connect_timeout', 3);
-    config()->set('genieacs.timeout', 12);
+    config()->set('genieacs.http_timeout_seconds', 12);
 
     Http::preventStrayRequests();
 });
