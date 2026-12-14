@@ -10,24 +10,6 @@ use Illuminate\Http\Request;
 class RequestStatusController extends Controller
 {
     /**
-     * The columns that are safe to expose to customers.
-     *
-     * @var list<string>
-     */
-    private const SAFE_COLUMNS = [
-        'id',
-        'router_id',
-        'user_id',
-        'requested_ssid',
-        'status',
-        'error_message',
-        'submitted_at',
-        'completed_at',
-        'created_at',
-        'updated_at',
-    ];
-
-    /**
      * Show the status of a specific request or the customer's latest request.
      */
     public function show(Request $request, ?WifiChangeRequest $wifiChangeRequest = null): View
@@ -37,11 +19,11 @@ class RequestStatusController extends Controller
 
         if ($wifiChangeRequest !== null) {
             $wifiChangeRequest = WifiChangeRequest::forUser($user)
-                ->select(self::SAFE_COLUMNS)
+                ->select(WifiChangeRequest::SAFE_COLUMNS)
                 ->findOrFail($wifiChangeRequest->id);
         } else {
             $wifiChangeRequest = WifiChangeRequest::forUser($user)
-                ->select(self::SAFE_COLUMNS)
+                ->select(WifiChangeRequest::SAFE_COLUMNS)
                 ->latestFirst()
                 ->first();
         }
