@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\WifiRequestStatus;
 use Database\Factories\WifiChangeRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -31,7 +32,8 @@ use Illuminate\Support\Carbon;
  * @property-read Router $router
  * @property-read User $user
  */
-#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'wifi_password_encrypted', 'wifi_password_expires_at', 'attempts', 'idempotency_key', 'submitted_at', 'completed_at'])]
+#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'attempts', 'idempotency_key', 'submitted_at', 'completed_at'])]
+#[Hidden(['wifi_password_encrypted', 'wifi_password_expires_at'])]
 class WifiChangeRequest extends Model
 {
     /** @use HasFactory<WifiChangeRequestFactory> */
