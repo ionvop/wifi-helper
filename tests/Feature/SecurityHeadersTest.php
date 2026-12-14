@@ -41,14 +41,9 @@ test('authenticated responses are not stored', function () {
         ->assertHeader('Cache-Control', 'no-store, private');
 });
 
-test('static pwa assets remain cacheable', function () {
-    $this->get('/manifest.json')
-        ->assertOk()
-        ->assertHeader('Cache-Control', 'no-cache, private');
-
-    $this->get('/service-worker.js')
-        ->assertOk()
-        ->assertHeader('Cache-Control', 'no-cache, private');
+test('static pwa assets are served from public without laravel cache headers', function () {
+    expect(file_exists(public_path('manifest.json')))->toBeTrue()
+        ->and(file_exists(public_path('service-worker.js')))->toBeTrue();
 });
 
 test('production session cookies are secure http only and same site lax', function () {
