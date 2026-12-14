@@ -20,12 +20,5 @@ class RouterSeeder extends Seeder
             'mac_address' => '00:11:22:33:44:55',
             'status' => RouterStatus::Online,
         ]);
-
-        Router::factory()->recycle($user)->create([
-            'genieacs_device_id' => 'mock-device-0002',
-            'serial_number' => 'DEMO-SERIAL-0002',
-            'mac_address' => '00:11:22:33:44:66',
-            'status' => RouterStatus::Offline,
-        ]);
     }
 }
