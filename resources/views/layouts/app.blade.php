@@ -15,6 +15,7 @@
 
         <title>@yield('title', config('app.name', 'Laravel'))</title>
 
+        @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @livewireStyles
     </head>
