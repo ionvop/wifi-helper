@@ -90,10 +90,12 @@ class ChangeWifiRequest extends FormRequest
                 $ssid = $this->string('ssid')->toString();
 
                 $recentRequestCount = WifiChangeRequest::forUser($user)
-                    ->where('submitted_at', '>=', now()->subMinutes(60))
-                    ->orWhere(function ($query): void {
-                        $query->whereNull('submitted_at')
-                            ->where('created_at', '>=', now()->subMinutes(60));
+                    ->where(function ($query): void {
+                        $query->where('submitted_at', '>=', now()->subMinutes(60))
+                            ->orWhere(function ($nestedQuery): void {
+                                $nestedQuery->whereNull('submitted_at')
+                                    ->where('created_at', '>=', now()->subMinutes(60));
+                            });
                     })
                     ->count();
 
