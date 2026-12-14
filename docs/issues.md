@@ -10,7 +10,7 @@
 | §4.1 | "Account/Profile — Customer account information" | ⚠️ `account/show.blade.php` is a placeholder ("will be available in a later phase"). |
 | §5.3 | `mac_address` on routers | ⚠️ Stored and fillable, but **never displayed** in `router-details.blade.php`. |
 | §7.2 NFR-WEB-015 | "appropriate rate limiting" | ⚠️ Only `throttle:login` exists. `POST /wifi/settings` has no route-level throttle (only business-rule checks). |
-| §7.3 NFR-WEB-021 | Statuses reflect actual execution state | ⚠️ No sweeper/scheduled task for requests stuck in `Pending` (e.g. worker down). `routes/console.php` only has `inspire`. |
+| §7.3 NFR-WEB-021 | Statuses reflect actual execution state | ✅ A scheduled sweeper now times out stale `Pending` requests; `routes/console.php` no longer only has `inspire`. |
 | §10.6 | Backup & recovery | ❌ Not implemented (documented as an ops task only). |
 | §9.3 | Manual PWA device testing | ⚠️ Outstanding (roadmap acknowledges). |
 
@@ -84,11 +84,10 @@ Every view uses `@section('title', ...)`, but the layout never calls `@yield('ti
 
 `ApplyWifiConfiguration` / `MonitorGenieAcsTask` set `$this->timeout = config('genieacs.timeout_seconds')` (60 s), while the HTTP client uses `config('genieacs.timeout')` (also 60 s). The job can be killed mid-request. The job timeout should exceed the HTTP timeout.
 
-### 2.8 🟠 Router selection is inconsistent between pages
+### 2.8 ✅ Router selection is inconsistent between pages (fixed)
 
-- `DashboardController`: `Router::forUser($user)->latest()->first()` → **newest** router.
-- `WifiController::create`: `Router::forUser($user)->first()` → **oldest** router.
-- `RouterSeeder` creates **two** routers for one user, so this divergence is visible in demo data — and it contradicts the manual's "One router per customer is assumed."
+- `DashboardController` and `WifiController::create` now both use `Router::forUser($user)->latestFirst()->first()` → the same newest router with a stable tie-breaker.
+- `RouterSeeder` now creates **one** router for the demo user, matching the manual's "One router per customer is assumed."
 
 ### 2.9 🟠 `RouterInformationService` conflates "parameter read failed" with "router offline"
 
@@ -139,8 +138,8 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 | `MockGenieAcsClient::withDeviceFound()`, `withWifiRetrievalSuccess()`, `withConnectionSuccess()` | Never used in tests. |
 | `bootstrap/app.php` | `$middleware->alias(['active' => EnsureActiveAccount::class])` — routes use the class directly; alias unused. |
 | `EnsureActiveAccount` | The `! $user instanceof User` guest branch is unreachable — `auth` runs first. |
-| `routes/web.php` | `/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/{icon}` routes are **shadowed by the static files in `public/`** (`.htaccess` has `RewriteCond %{REQUEST_FILENAME} !-f`). They only run in tests, so `Service-Worker-Allowed` is never actually sent in production. `public/offline.html` also duplicates `resources/views/offline.blade.php`. |
-| `routes/web.php` `/icons/{icon}` | Double validation: both `preg_match()` and `->where()`. |
+| `routes/web.php` | ✅ Shadowed `/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/{icon}` routes removed; static files in `public/` remain canonical. |
+| `routes/web.php` `/icons/{icon}` | ✅ Removed with the shadowed PWA routes, eliminating the double validation. |
 | `resources/views/welcome.blade.php` | Default Laravel starter page still served at `/` (with a huge inline CSS fallback). |
 | `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | Starter-kit leftovers (`expect(true)->toBeTrue()`). |
 | `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | `SAFE_COLUMNS` duplicated **three times** — should be a model constant/scope. |
@@ -170,7 +169,7 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 4. ✅ Fix `@yield('title')` in the layout.
 5. ✅ Reconcile `timeout_seconds` vs `retry_intervals_seconds`, and pick one retry authority (internal `attempts` **or** queue `$tries`). Queue `$tries` is now the single authority.
 6. ✅ Add `#[Hidden]` to `WifiChangeRequest` and drop password fields from `Fillable`.
-7. Unify router selection (`latest()` vs `first()`) and fix `RouterSeeder` to one router.
-8. Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
-9. Add a scheduled sweeper for stale `Pending` requests.
+7. ✅ Unify router selection (`latest()` vs `first()`) and fix `RouterSeeder` to one router.
+8. ✅ Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
+9. ✅ Add a scheduled sweeper for stale `Pending` requests.
 10. Clean up the dead code listed in §3.
