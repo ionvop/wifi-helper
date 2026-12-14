@@ -27,7 +27,7 @@ class DatabaseSeeder extends Seeder
 
         $this->callWith(RouterSeeder::class, ['user' => $user]);
 
-        $router = Router::query()->whereBelongsTo($user)->firstOrFail();
+        $router = Router::query()->whereBelongsTo($user)->sole();
 
         $this->call(RouterParameterMappingSeeder::class);
         $this->callWith(WifiChangeRequestSeeder::class, ['user' => $user, 'router' => $router]);
