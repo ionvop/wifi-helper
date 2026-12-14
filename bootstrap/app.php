@@ -2,7 +2,6 @@
 
 use App\Exceptions\GenieAcsException;
 use App\Http\Middleware\AddSecurityHeaders;
-use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,7 +22,6 @@ return Application::configure(basePath: dirname(__DIR__))
             ->onOneServer();
     })
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['active' => EnsureActiveAccount::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => route('login'));
         $middleware->append(AddSecurityHeaders::class);
 
