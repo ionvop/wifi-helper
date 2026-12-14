@@ -9,7 +9,7 @@ use App\Http\Controllers\WifiController;
 use App\Http\Middleware\EnsureActiveAccount;
 use Illuminate\Support\Facades\Route;
 
-Route::view('/', 'welcome')->name('home');
+Route::redirect('/', '/dashboard')->name('home');
 
 Route::controller(AuthController::class)->group(function (): void {
     Route::get('/login', 'create')->name('login');
