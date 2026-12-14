@@ -83,4 +83,15 @@ class Router extends Model
 
         $query->where('user_id', $user);
     }
+
+    /**
+     * Scope a query to newest routers first with a stable tie-breaker.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function latestFirst(Builder $query): void
+    {
+        $query->orderByDesc('created_at')->orderByDesc('id');
+    }
 }
