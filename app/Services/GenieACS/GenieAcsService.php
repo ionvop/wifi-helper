@@ -34,7 +34,7 @@ class GenieAcsService
     }
 
     /**
-     * @return array{ssid: string|null, ssidParameter: string|null, passwordParameter: string|null, password: string|null}
+     * @return array{ssid: string|null}
      */
     public function getWifiSettings(string $deviceId): array
     {
@@ -44,9 +44,6 @@ class GenieAcsService
 
         return [
             'ssid' => $this->stringValue($settings, ['ssid', 'SSID']),
-            'ssidParameter' => $this->stringValue($settings, ['ssidParameter', 'ssid_parameter']),
-            'passwordParameter' => $this->stringValue($settings, ['passwordParameter', 'password_parameter']),
-            'password' => $this->stringValue($settings, ['password']),
         ];
     }
 
