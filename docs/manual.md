@@ -331,8 +331,10 @@ php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")-
 | `GENIEACS_BASE_URL` | GenieACS NBI host | `http://127.0.0.1` |
 | `GENIEACS_NBI_PORT` | NBI port | `7557` |
 | `GENIEACS_USERNAME` / `GENIEACS_PASSWORD` | NBI credentials (server-side only) | — |
+| `GENIEACS_HTTP_TIMEOUT_SECONDS` | GenieACS HTTP response timeout | `60` |
 | `GENIEACS_TASK_TIMEOUT_SECONDS` | Per-task timeout | `60` |
 | `GENIEACS_RETRY_COUNT` | Retries after the first attempt | `3` |
+| `GENIEACS_RETRY_INTERVALS_SECONDS` | Comma-separated retry backoff | `10,30,60` |
 | `GENIEACS_PASSWORD_REPLAY_TTL_SECONDS` | Encrypted password retention window | `120` |
 | `TRUSTED_PROXIES` | Comma-separated proxy IPs | — |
 
@@ -351,7 +353,7 @@ Run this under a process supervisor (systemd, Supervisor, Laravel Cloud worker) 
 - `ApplyWifiConfiguration` — submits the change to GenieACS, moves the request to **Processing**.
 - `MonitorGenieAcsTask` — polls the task, verifies the SSID, then marks **Successful**, **Failed**, or **Timed out**.
 
-Retry backoff is 10s, 30s, 60s. Both jobs are unique per request, so duplicates are suppressed.
+Retry backoff is 10s, 30s, 60s, owned by the queue's `$tries` and `$backoff`. The task deadline is derived from that retry budget, so all configured retries are reachable. Both jobs are unique per request, so duplicates are suppressed.
 
 ### 4.3 Switching from mock to real GenieACS
 
