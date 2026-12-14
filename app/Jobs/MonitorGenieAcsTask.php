@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\Enums\WifiRequestStatus;
 use App\Models\WifiChangeRequest;
 use App\Services\GenieACS\GenieAcsFailureLogger;
 use App\Services\GenieACS\GenieAcsService;
@@ -45,7 +44,7 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         $intervals = config('genieacs.retry_intervals_seconds', [10, 30, 60]);
         $this->backoff = is_array($intervals) ? array_values(array_map('intval', $intervals)) : [10, 30, 60];
 
-        $timeout = config('genieacs.timeout_seconds', 60);
+        $timeout = config('genieacs.task_timeout_seconds', 60);
         $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 60;
     }
 
@@ -71,7 +70,7 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $deadline = $request->submitted_at?->addSeconds((int) config('genieacs.timeout_seconds', 60));
+        $deadline = $request->submitted_at?->addSeconds($this->deadlineSeconds());
 
         if ($deadline !== null && now()->greaterThanOrEqualTo($deadline)) {
             $configuration->markTimedOut($request);
@@ -102,16 +101,7 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if ($request->attempts >= $this->tries) {
-            $configuration->markTimedOut($request);
-            $passwordReplay->forget($request);
-
-            return;
-        }
-
-        $configuration->recordAttempt($request, WifiRequestStatus::Processing);
-
-        $this->release($this->backoffForAttempt($request->attempts));
+        $this->release($this->backoffForAttempt($this->attempts()));
     }
 
     /**
@@ -146,13 +136,21 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Get the backoff delay for the current attempt.
+     * Get the backoff delay for the current queue attempt.
      */
     private function backoffForAttempt(int $attempts): int
     {
         $index = max(0, $attempts - 1);
 
         return $this->backoff[min($index, count($this->backoff) - 1)] ?? 60;
+    }
+
+    /**
+     * Get the task deadline in seconds, derived from the retry budget.
+     */
+    private function deadlineSeconds(): int
+    {
+        return max(array_sum($this->backoff), (int) config('genieacs.task_timeout_seconds', 60));
     }
 
     /**
@@ -163,7 +161,7 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         $request = WifiChangeRequest::find($this->wifiChangeRequestId);
 
         if ($request !== null && $request->status->isActive()) {
-            app(WifiConfigurationService::class)->markFailed($request, 'The Wi-Fi change could not be applied. Please try again.');
+            app(WifiConfigurationService::class)->markTimedOut($request);
             app(WifiPasswordReplayService::class)->forget($request);
         }
 
