@@ -28,9 +28,6 @@ test('normalizes sparse device and wifi payloads', function () {
         'online' => null,
     ])->and($service->getWifiSettings('device-1'))->toBe([
         'ssid' => 'Home-WiFi',
-        'ssidParameter' => null,
-        'passwordParameter' => null,
-        'password' => null,
     ]);
 });
 
