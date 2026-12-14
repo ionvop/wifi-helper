@@ -461,7 +461,7 @@ stateDiagram-v2
 
 | Path | Name | Access |
 |---|---|---|
-| `/` | `home` | Public |
+| `/` | `home` | Public; redirects to `/dashboard` |
 | `/login` | `login` | Public (throttled) |
 | `/logout` | `logout` | Authenticated |
 | `/dashboard` | `dashboard` | Active customer |
