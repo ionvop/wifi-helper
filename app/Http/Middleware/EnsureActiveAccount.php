@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Enums\AccountStatus;
-use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,14 +18,6 @@ class EnsureActiveAccount
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-
-        if (! $user instanceof User) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => __('auth.failed')], Response::HTTP_UNAUTHORIZED);
-            }
-
-            return redirect()->route('login');
-        }
 
         if ($user->status === AccountStatus::Active) {
             return $next($request);
