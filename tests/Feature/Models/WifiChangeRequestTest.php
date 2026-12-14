@@ -31,3 +31,18 @@ test('the Wi-Fi change requests table has no password column', function () {
     expect($columns)->not->toContain('password');
     expect($columns)->not->toContain('wifi_password');
 });
+
+test('password replay fields are hidden and not mass assignable', function () {
+    $request = WifiChangeRequest::factory()->create();
+    $request->forceFill([
+        'wifi_password_encrypted' => 'NeverSerializeThisPassword123!',
+        'wifi_password_expires_at' => now()->addMinute(),
+    ])->save();
+
+    $array = $request->refresh()->toArray();
+
+    expect($request->getHidden())->toContain('wifi_password_encrypted', 'wifi_password_expires_at')
+        ->and($request->getFillable())->not->toContain('wifi_password_encrypted', 'wifi_password_expires_at')
+        ->and($array)->not->toHaveKey('wifi_password_encrypted')
+        ->and($array)->not->toHaveKey('wifi_password_expires_at');
+});
