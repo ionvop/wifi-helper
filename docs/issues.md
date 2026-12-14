@@ -122,30 +122,30 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 
 | Location | Issue |
 |---|---|
-| `WifiController::store()` | `$wifiChangeRequest = DB::transaction(...)` — assigned, never used. |
-| `DashboardController`, `RouterController`, `WifiController::create` | `->with('wifiChangeRequests')` eager-loads a relation **no view uses** — an extra query per page. |
-| `resources/views/components/⚡password-toggle.blade.php` | Empty file. |
-| `resources/views/components/⚡request-status-poller.blade.php` | Inline markup after `?>` is dead — `render()` returns `livewire.request-status-poller`, which duplicates the same markup. |
-| `resources/views/components/request-summary.blade.php` | `use App\Enums\WifiRequestStatus;` — unused import. |
-| `resources/views/wifi/history.blade.php` | `wire:key="request-{{ $request->id }}"` on a `<tr>` in a non-Livewire page. |
-| `resources/views/wifi/settings.blade.php` | Inline `[data-pwa-offline-warning]` block is never toggled — `app.js` uses `querySelector` (first match = layout banner). |
-| `app/Models/User.php::initials()` | Never referenced anywhere (starter-kit leftover). |
-| `app/Models/User.php::active()` scope | Only used in `UserTest`; app code uses `isEligibleForWifiChanges()`. |
-| `Router::forUser()` / `WifiChangeRequest::forUser()` | `User\|int` union — the `int` branch is never used. |
-| `GenieAcsService::getWifiSettings()` | Returns `ssidParameter`, `passwordParameter`, `password` — **none consumed** (callers use only `ssid`; the mapping supplies the parameters). |
-| `GenieAcsService::retryTask()` / `GenieAcsClient::retryTask()` | Never called by app code. |
-| `RouterParameterMapping::data_model` | Stored, never read by any logic. |
-| `MockGenieAcsClient::withDeviceFound()`, `withWifiRetrievalSuccess()`, `withConnectionSuccess()` | Never used in tests. |
-| `bootstrap/app.php` | `$middleware->alias(['active' => EnsureActiveAccount::class])` — routes use the class directly; alias unused. |
-| `EnsureActiveAccount` | The `! $user instanceof User` guest branch is unreachable — `auth` runs first. |
+| `WifiController::store()` | ✅ Unused outer assignment removed; the transaction and `afterCommit()` dispatch remain. |
+| `DashboardController`, `RouterController`, `WifiController::create` | ✅ Unused `->with('wifiChangeRequests')` eager loads removed; `WifiChangeRequest::with('router')` remains for the request summary. |
+| `resources/views/components/⚡password-toggle.blade.php` | ✅ Empty file deleted; the settings page uses the Alpine `password-toggle.blade.php` component. |
+| `resources/views/components/⚡request-status-poller.blade.php` | ✅ Dead inline markup after `?>` removed; `render()` continues to use `livewire.request-status-poller`. |
+| `resources/views/components/request-summary.blade.php` | ✅ Unused `WifiRequestStatus` import removed. |
+| `resources/views/wifi/history.blade.php` | ✅ Inert `wire:key` removed from the non-Livewire history table. |
+| `resources/views/wifi/settings.blade.php` | ✅ Duplicate hidden offline-warning block removed; the shared layout banner remains the single toggled element. |
+| `app/Models/User.php::initials()` | ✅ Unused starter-kit helper removed. |
+| `app/Models/User.php::active()` scope | ✅ Unused model scope and its test-only assertion removed; `UserFactory::active()` and `isEligibleForWifiChanges()` remain. |
+| `Router::forUser()` / `WifiChangeRequest::forUser()` | ✅ Reviewed and retained: `WifiChangeRequest::forUser(int)` is used by the Livewire status poller, and `Router::forUser(int)` is covered by `RouterTest`. |
+| `GenieAcsService::getWifiSettings()` | ✅ Unconsumed `ssidParameter`, `passwordParameter`, and `password` return keys removed; callers still receive `ssid`. |
+| `GenieAcsService::retryTask()` / `GenieAcsClient::retryTask()` | ✅ Reviewed and retained as the planned NBI retry operation (§4.5); no app caller exists yet. |
+| `RouterParameterMapping::data_model` | ✅ Removed from fillable/model metadata; the existing column and documented reference data remain untouched. |
+| `MockGenieAcsClient::withDeviceFound()`, `withWifiRetrievalSuccess()`, `withConnectionSuccess()` | ✅ Unused mock helpers removed; failure/offline helpers remain. |
+| `bootstrap/app.php` | ✅ Unused `active` middleware alias removed; routes use `EnsureActiveAccount::class` directly. |
+| `EnsureActiveAccount` | ✅ Unreachable guest branch removed; `auth` still handles guests with the existing 401/redirect behavior. |
 | `routes/web.php` | ✅ Shadowed `/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/{icon}` routes removed; static files in `public/` remain canonical. |
 | `routes/web.php` `/icons/{icon}` | ✅ Removed with the shadowed PWA routes, eliminating the double validation. |
-| `resources/views/welcome.blade.php` | Default Laravel starter page still served at `/` (with a huge inline CSS fallback). |
-| `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | Starter-kit leftovers (`expect(true)->toBeTrue()`). |
-| `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | `SAFE_COLUMNS` duplicated **three times** — should be a model constant/scope. |
+| `resources/views/welcome.blade.php` | ✅ Reviewed and retained: `/` is covered by `SecurityHeadersTest` and `route('home')` links; replacing it is a separate product decision. |
+| `tests/Feature/ExampleTest.php`, `tests/Unit/ExampleTest.php` | ✅ Starter-kit tests deleted; `SecurityHeadersTest` still covers `/` returning 200. |
+| `HistoryController` / `RequestStatusController` / `⚡request-status-poller` | ✅ Duplication removed via `WifiChangeRequest::SAFE_COLUMNS`; all three consumers use the model constant. |
 | `config/genieacs.php` | ✅ `retry_intervals_seconds` is now env-configurable. |
 | `config/genieacs.php` | ✅ `timeout` renamed to `http_timeout_seconds`; `timeout_seconds` renamed to `task_timeout_seconds`. |
-| `AppServiceProvider` | `Password::defaults(...)` with `uncompromised()` — no password-change feature exists. |
+| `AppServiceProvider` | ✅ Unused `Password::defaults(...)` configuration removed. |
 
 ---
 
@@ -172,4 +172,4 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 7. ✅ Unify router selection (`latest()` vs `first()`) and fix `RouterSeeder` to one router.
 8. ✅ Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
 9. ✅ Add a scheduled sweeper for stale `Pending` requests.
-10. Clean up the dead code listed in §3.
+10. ✅ Clean up the dead code listed in §3.
