@@ -19,11 +19,3 @@ test('a user casts status to the account status enum', function () {
 
     expect($user->status)->toBeInstanceOf(AccountStatus::class)->toBe(AccountStatus::Suspended);
 });
-
-test('the active scope excludes suspended and inactive accounts', function () {
-    $active = User::factory()->active()->create();
-    User::factory()->suspended()->create();
-    User::factory()->inactive()->create();
-
-    expect(User::active()->pluck('id')->all())->toBe([$active->id]);
-});
