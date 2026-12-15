@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $wifi_password_encrypted
  * @property Carbon|null $wifi_password_expires_at
  * @property int $attempts
+ * @property int $admin_retry_count
  * @property string|null $idempotency_key
  * @property Carbon|null $submitted_at
  * @property Carbon|null $completed_at
@@ -32,7 +33,7 @@ use Illuminate\Support\Carbon;
  * @property-read Router $router
  * @property-read User $user
  */
-#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'attempts', 'idempotency_key', 'submitted_at', 'completed_at'])]
+#[Fillable(['router_id', 'user_id', 'genieacs_task_id', 'requested_ssid', 'status', 'error_message', 'attempts', 'admin_retry_count', 'idempotency_key', 'submitted_at', 'completed_at'])]
 #[Hidden(['wifi_password_encrypted', 'wifi_password_expires_at'])]
 class WifiChangeRequest extends Model
 {
@@ -58,6 +59,16 @@ class WifiChangeRequest extends Model
     use HasFactory;
 
     /**
+     * Get the columns safe for administrator request views.
+     *
+     * @return list<string>
+     */
+    public static function adminColumns(): array
+    {
+        return [...self::SAFE_COLUMNS, 'genieacs_task_id', 'admin_retry_count'];
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -69,9 +80,36 @@ class WifiChangeRequest extends Model
             'wifi_password_encrypted' => 'encrypted',
             'wifi_password_expires_at' => 'datetime',
             'attempts' => 'integer',
+            'admin_retry_count' => 'integer',
             'submitted_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Determine whether an administrator may retry this request.
+     */
+    public function isRetryable(): bool
+    {
+        if (! in_array($this->status, [WifiRequestStatus::Failed, WifiRequestStatus::TimedOut], true)) {
+            return false;
+        }
+
+        if (! is_string($this->genieacs_task_id) || trim($this->genieacs_task_id) === '') {
+            return false;
+        }
+
+        return (int) $this->admin_retry_count < $this->retryLimit();
+    }
+
+    /**
+     * Get the maximum number of administrator retries per request.
+     */
+    public function retryLimit(): int
+    {
+        $limit = config('genieacs.admin_retry_limit', 3);
+
+        return is_numeric($limit) ? max(0, (int) $limit) : 3;
     }
 
     /**
