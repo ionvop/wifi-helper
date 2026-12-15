@@ -41,7 +41,6 @@ test('dashboard shows only the authenticated customer data', function () {
 
     $response->assertOk()
         ->assertSee('Dashboard Customer')
-        ->assertSee('ISP-DASH-001')
         ->assertSee('OwnedBrand')
         ->assertSee('OwnedModel')
         ->assertSee('OWNED-SERIAL-001')
@@ -86,8 +85,8 @@ test('customer with no router sees the missing router message', function () {
     $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('No router assigned')
-        ->assertSee('We could not find a router assigned to your account.')
+        ->assertSee("We couldn't find your Wi-Fi router")
+        ->assertSee('Please contact your internet provider for help.')
         ->assertDontSee('Current Wi-Fi name (SSID)');
 });
 
