@@ -18,13 +18,17 @@ use function Pest\Laravel\freezeTime;
 
 function wifiSettingsPayload(Router $router, array $overrides = []): array
 {
-    return array_merge([
+    $payload = array_merge([
         'router_id' => $router->id,
         'ssid' => 'New-Home-WiFi',
         'password' => 'VerySecretWifiPassword123!',
         'idempotency_key' => (string) Str::uuid(),
         'confirmed' => '1',
     ], $overrides);
+
+    $payload['password_confirmation'] ??= $payload['password'];
+
+    return $payload;
 }
 
 function wifiSettingsUserWithRouter(): array
@@ -49,6 +53,8 @@ test('settings page renders the combined form for an active customer', function 
         ->assertSee('Change your Wi-Fi')
         ->assertSee('New Wi-Fi name')
         ->assertSee('New Wi-Fi password')
+        ->assertSee('Confirm new Wi-Fi password')
+        ->assertSee('name="password_confirmation"', false)
         ->assertSee('my devices will disconnect')
         ->assertSee((string) $router->id);
 });
@@ -61,6 +67,9 @@ test('password visibility toggle is client side only', function () {
     $response->assertOk()
         ->assertSee('x-data="{ showPassword: false }"', false)
         ->assertSee('x-on:click="showPassword = ! showPassword"', false)
+        ->assertSee('x-show="! showPassword"', false)
+        ->assertSee('x-show="showPassword"', false)
+        ->assertSee('btn btn-ghost btn-sm btn-circle absolute', false)
         ->assertSee('/livewire-', false)
         ->assertDontSee('wire:click="togglePassword"', false);
 });
@@ -105,6 +114,20 @@ test('invalid ssid and password return field specific errors', function (string 
     'ssid' => ['ssid', 'invalid@ssid'],
     'password' => ['password', 'short'],
 ]);
+
+test('password confirmation must match the new password', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, [
+            'password_confirmation' => 'DifferentPassword123!',
+        ]))
+        ->assertSessionHasErrors(['password_confirmation']);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
 
 test('confirmation is required before final submission', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
