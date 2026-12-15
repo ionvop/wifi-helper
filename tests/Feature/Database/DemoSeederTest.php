@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\Router;
 use App\Models\RouterParameterMapping;
 use App\Models\User;
@@ -16,6 +17,7 @@ test('the demo seeder creates the expected domain data', function () {
 
     expect($user->isp_customer_id)->toBe('ISP-00001');
     expect($user->username)->toBe('demo-customer');
+    expect($user->role)->toBe(UserRole::Customer);
     expect(Hash::check('password', $user->password))->toBeTrue();
     expect(Router::query()->whereBelongsTo($user)->count())->toBe(1);
     expect(RouterParameterMapping::query()->where('manufacturer', 'DemoRouter')->exists())->toBeTrue();
