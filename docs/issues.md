@@ -5,7 +5,7 @@
 | SRS ref | Requirement | Status |
 |---|---|---|
 | §4.5 | NBI "Retrieve devices" (list) `GET /devices` | ❌ Only `getDevice(id)` exists. No device-list operation. |
-| §4.5 | NBI "Retry task" `POST` | ⚠️ Implemented (`retryTask`) but **never called** by any app code — only tests. |
+| §4.5 | NBI "Retry task" `POST` | ✅ Implemented (`retryTask`) and used by the administrator retry action. |
 | §3.4 FR-WEB-024 | "Router-specific parameter restrictions" in validation | ❌ `ChangeWifiRequest` validates SSID/password generically; `RouterParameterMapping` has no per-router SSID/password rules. |
 | §3.4 FR-WEB-024 | "SSID length" validation | ⚠️ Only `max:32`; no `min`, so a 1-character SSID is accepted. |
 | §3.5 FR-WEB-034 | Inform customer the request is "waiting for the router to become available" | ⚠️ Status page only shows the `Pending` label + "We are checking for updates automatically." No router-availability explanation. |
@@ -15,7 +15,7 @@
 | §7.3 NFR-WEB-021 | Statuses reflect actual execution state | ✅ A scheduled sweeper now times out stale `Pending` requests; `routes/console.php` no longer only has `inspire`. |
 | §10.6 | Backup & recovery | ❌ Not implemented (documented as an ops task only). |
 | §9.3 | Manual PWA device testing | ⚠️ Outstanding (roadmap acknowledges). |
-| §3.9 | ISP administrator dashboard (FR-WEB-058–068) | ❌ Not implemented — scope added 2026-12-15. |
+| §3.9 | ISP administrator dashboard (FR-WEB-058–068) | ✅ Implemented — role-protected `/admin` area with dashboard, customer/router/mapping management, request monitoring and retry, and an append-only audit log. |
 
 ---
 
