@@ -4,9 +4,29 @@ namespace App\Services\GenieACS;
 
 use App\Exceptions\GenieAcsException;
 use App\Services\GenieACS\Contracts\GenieAcsClient;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 
 class MockGenieAcsClient implements GenieAcsClient
 {
+    /**
+     * Seconds the simulated router takes to apply a change before the task reports "done".
+     */
+    private const TASK_COMPLETION_DELAY_SECONDS = 5;
+
+    /**
+     * Seconds a simulated task or device record stays in the cache.
+     */
+    private const STATE_CACHE_TTL_SECONDS = 3600;
+
+    /**
+     * In-memory state used when no cache repository is supplied (e.g. unit tests).
+     *
+     * @var array<string, mixed>
+     */
+    private array $memory = [];
+
+    public function __construct(private readonly ?CacheRepository $cache = null) {}
+
     private bool $deviceFound = true;
 
     private bool $wifiRetrievalSucceeds = true;
@@ -15,7 +35,7 @@ class MockGenieAcsClient implements GenieAcsClient
 
     private bool $connectionFails = false;
 
-    private string $taskStatus = 'queued';
+    private ?string $forcedTaskStatus = null;
 
     private string $deviceId = 'mock-device-0001';
 
@@ -70,6 +90,16 @@ class MockGenieAcsClient implements GenieAcsClient
             ]);
         }
 
+        $settings = $this->getState($this->deviceCacheKey($deviceId));
+
+        if (is_array($settings)) {
+            return [
+                'ssid' => (string) ($settings['ssid'] ?? $this->ssid),
+                'passwordParameter' => (string) ($settings['passwordParameter'] ?? $this->passwordParameter),
+                'password' => (string) ($settings['password'] ?? $this->appliedPassword),
+            ];
+        }
+
         return [
             'ssid' => $this->ssid,
             'passwordParameter' => $this->passwordParameter,
@@ -98,8 +128,22 @@ class MockGenieAcsClient implements GenieAcsClient
         $this->appliedPassword = $parameters['password'];
         $this->deviceId = $deviceId;
 
+        $taskId = 'mock-task-'.$deviceId;
+
+        $this->putState($this->deviceCacheKey($deviceId), [
+            'ssid' => $this->ssid,
+            'passwordParameter' => $this->passwordParameter,
+            'password' => $this->appliedPassword,
+        ]);
+
+        $this->putState($this->taskCacheKey($taskId), [
+            'device' => $deviceId,
+            'status' => 'queued',
+            'completes_at' => now()->addSeconds(self::TASK_COMPLETION_DELAY_SECONDS)->getTimestamp(),
+        ]);
+
         return [
-            '_id' => 'mock-task-'.$deviceId,
+            '_id' => $taskId,
             'device' => $deviceId,
             'status' => 'queued',
         ];
@@ -112,10 +156,36 @@ class MockGenieAcsClient implements GenieAcsClient
     {
         $this->assertConnected('getTask');
 
+        if ($this->forcedTaskStatus !== null) {
+            return [
+                '_id' => $taskId,
+                'status' => $this->forcedTaskStatus,
+                'device' => $this->deviceId,
+            ];
+        }
+
+        $task = $this->getState($this->taskCacheKey($taskId));
+
+        if (! is_array($task)) {
+            return [
+                '_id' => $taskId,
+                'status' => 'queued',
+                'device' => $this->deviceId,
+            ];
+        }
+
+        $status = (string) ($task['status'] ?? 'queued');
+
+        if ($status === 'queued' && now()->getTimestamp() >= (int) ($task['completes_at'] ?? 0)) {
+            $status = 'done';
+            $task['status'] = $status;
+            $this->putState($this->taskCacheKey($taskId), $task);
+        }
+
         return [
             '_id' => $taskId,
-            'status' => $this->taskStatus,
-            'device' => $this->deviceId,
+            'status' => $status,
+            'device' => (string) ($task['device'] ?? $this->deviceId),
         ];
     }
 
@@ -126,12 +196,21 @@ class MockGenieAcsClient implements GenieAcsClient
     {
         $this->assertConnected('retryTask');
 
-        $this->taskStatus = 'queued';
+        $this->forcedTaskStatus = null;
+
+        $task = $this->getState($this->taskCacheKey($taskId));
+        $device = is_array($task) ? (string) ($task['device'] ?? $this->deviceId) : $this->deviceId;
+
+        $this->putState($this->taskCacheKey($taskId), [
+            'device' => $device,
+            'status' => 'queued',
+            'completes_at' => now()->addSeconds(self::TASK_COMPLETION_DELAY_SECONDS)->getTimestamp(),
+        ]);
 
         return [
             '_id' => $taskId,
-            'status' => $this->taskStatus,
-            'device' => $this->deviceId,
+            'status' => 'queued',
+            'device' => $device,
         ];
     }
 
@@ -151,7 +230,7 @@ class MockGenieAcsClient implements GenieAcsClient
 
     public function withTaskStatus(string $status): static
     {
-        $this->taskStatus = $status;
+        $this->forcedTaskStatus = $status;
 
         return $this;
     }
@@ -175,6 +254,36 @@ class MockGenieAcsClient implements GenieAcsClient
         $this->connectionFails = true;
 
         return $this;
+    }
+
+    private function taskCacheKey(string $taskId): string
+    {
+        return 'genieacs-mock:task:'.$taskId;
+    }
+
+    private function deviceCacheKey(string $deviceId): string
+    {
+        return 'genieacs-mock:device:'.$deviceId;
+    }
+
+    private function getState(string $key): mixed
+    {
+        if ($this->cache === null) {
+            return $this->memory[$key] ?? null;
+        }
+
+        return $this->cache->get($key);
+    }
+
+    private function putState(string $key, mixed $value): void
+    {
+        if ($this->cache === null) {
+            $this->memory[$key] = $value;
+
+            return;
+        }
+
+        $this->cache->put($key, $value, self::STATE_CACHE_TTL_SECONDS);
     }
 
     private function assertConnected(string $operation): void
