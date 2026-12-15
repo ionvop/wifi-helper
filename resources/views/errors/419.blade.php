@@ -4,17 +4,20 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="theme-color" content="#0f172a">
-        <title>{{ __('Page expired') }} - {{ config('app.name', 'Laravel') }}</title>
+        <title>{{ __('Page expired') }} - {{ config('app.name', 'Wi-Fi Helper') }}</title>
         @fonts
         @vite(['resources/css/app.css'])
     </head>
     <body class="min-h-screen bg-base-200 text-base-content antialiased">
         <main class="grid min-h-screen place-items-center p-6">
             <section class="card w-full max-w-md border border-base-300 bg-base-100 shadow-sm">
-                <div class="card-body">
+                <div class="card-body items-center text-center">
+                    <div class="rounded-full bg-warning/10 p-3 text-warning">
+                        <x-icon name="clock" class="h-6 w-6" />
+                    </div>
                     <h1 class="card-title">{{ __('Page expired') }}</h1>
-                    <p class="text-sm text-base-content/60">{{ __('This page expired for your security.') }}</p>
-                    <p class="text-sm text-base-content/60">{{ __('Reload the page and try again.') }}</p>
+                    <p class="text-sm text-base-content/70">{{ __('This page expired for your security.') }}</p>
+                    <p class="text-sm text-base-content/70">{{ __('Reload the page and try again.') }}</p>
                     <a href="{{ url()->previous() }}" class="btn btn-primary mt-4">{{ __('Go back') }}</a>
                 </div>
             </section>
