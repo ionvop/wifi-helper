@@ -10,7 +10,7 @@ test('pages render their title section in the document title', function () {
     $response = $this->actingAs($user)->get(route('wifi.settings'));
 
     $response->assertOk()
-        ->assertSee('<title>'.__('Wi-Fi settings').' - '.config('app.name', 'Laravel').'</title>', false);
+        ->assertSee('<title>'.__('Change your Wi-Fi').' - '.config('app.name', 'Wi-Fi Helper').'</title>', false);
 });
 
 test('pages without a title section fall back to the application name', function () {
