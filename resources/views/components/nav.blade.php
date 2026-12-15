@@ -1,17 +1,14 @@
 @php
     $links = [
-        ['label' => __('Dashboard'), 'route' => 'dashboard', 'pattern' => 'dashboard'],
-        ['label' => __('Wi-Fi settings'), 'route' => 'wifi.settings', 'pattern' => 'wifi.settings'],
-        ['label' => __('Request status'), 'route' => 'wifi.requests.status', 'pattern' => 'wifi.requests.status'],
-        ['label' => __('History'), 'route' => 'wifi.requests.history', 'pattern' => 'wifi.requests.history'],
-        ['label' => __('Account'), 'route' => 'account.show', 'pattern' => 'account.show'],
-        ['label' => __('PWA install guide'), 'route' => 'pwa.install', 'pattern' => 'pwa.install'],
+        ['label' => __('Home'), 'route' => 'dashboard', 'pattern' => 'dashboard', 'icon' => 'home'],
+        ['label' => __('Change Wi-Fi'), 'route' => 'wifi.settings', 'pattern' => 'wifi.settings*', 'icon' => 'wifi'],
+        ['label' => __('Previous changes'), 'route' => 'wifi.requests.history', 'pattern' => 'wifi.requests.*', 'icon' => 'clock'],
+        ['label' => __('My account'), 'route' => 'account.show', 'pattern' => 'account.*', 'icon' => 'user'],
     ];
 @endphp
 
-<nav class="h-full" aria-label="{{ __('Main navigation') }}">
-    <ul class="menu menu-sm min-h-screen w-64 max-w-[80vw] gap-1 bg-base-100 p-4 lg:menu-md">
-        <li class="menu-title">{{ __('Navigation') }}</li>
+<nav class="hidden lg:block" aria-label="{{ __('Main navigation') }}">
+    <ul class="menu menu-horizontal gap-1 px-1">
         @foreach ($links as $link)
             <li>
                 <a
@@ -19,6 +16,7 @@
                     @class(['menu-active' => request()->routeIs($link['pattern'])])
                     @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
                 >
+                    <x-icon :name="$link['icon']" class="h-4 w-4" />
                     {{ $link['label'] }}
                 </a>
             </li>
