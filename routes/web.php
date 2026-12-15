@@ -7,6 +7,8 @@ use App\Http\Controllers\RequestStatusController;
 use App\Http\Controllers\RouterController;
 use App\Http\Controllers\WifiController;
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureCustomer;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -17,7 +19,12 @@ Route::controller(AuthController::class)->group(function (): void {
     Route::post('/logout', 'destroy')->name('logout');
 });
 
-Route::middleware(['auth', EnsureActiveAccount::class])->group(function (): void {
+Route::middleware(['auth', EnsureActiveAccount::class, EnsureAdmin::class])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(base_path('routes/admin.php'));
+
+Route::middleware(['auth', EnsureActiveAccount::class, EnsureCustomer::class])->group(function (): void {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/routers/{router}', [RouterController::class, 'show'])->name('router.show');
 
