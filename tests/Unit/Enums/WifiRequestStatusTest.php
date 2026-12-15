@@ -21,3 +21,23 @@ test('only pending and processing requests are active', function (WifiRequestSta
     'failed' => [WifiRequestStatus::Failed, false],
     'timed out' => [WifiRequestStatus::TimedOut, false],
 ]);
+
+test('customer labels use plain language', function (WifiRequestStatus $status, string $label) {
+    expect($status->customerLabel())->toBe($label);
+})->with([
+    'pending' => [WifiRequestStatus::Pending, 'Waiting to start'],
+    'processing' => [WifiRequestStatus::Processing, 'Updating'],
+    'successful' => [WifiRequestStatus::Successful, 'Done'],
+    'failed' => [WifiRequestStatus::Failed, "Didn't work"],
+    'timed out' => [WifiRequestStatus::TimedOut, 'Took too long'],
+]);
+
+test('customer descriptions explain what is happening', function (WifiRequestStatus $status) {
+    expect($status->customerDescription())->not->toBeEmpty();
+})->with([
+    'pending' => [WifiRequestStatus::Pending],
+    'processing' => [WifiRequestStatus::Processing],
+    'successful' => [WifiRequestStatus::Successful],
+    'failed' => [WifiRequestStatus::Failed],
+    'timed out' => [WifiRequestStatus::TimedOut],
+]);
