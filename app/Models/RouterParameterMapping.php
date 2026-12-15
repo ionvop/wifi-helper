@@ -15,13 +15,14 @@ use Illuminate\Support\Carbon;
  * @property string $manufacturer
  * @property string $model
  * @property string|null $firmware_version
+ * @property string $data_model
  * @property string $ssid_parameter
  * @property string $password_parameter
  * @property bool $enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['manufacturer', 'model', 'firmware_version', 'ssid_parameter', 'password_parameter', 'enabled'])]
+#[Fillable(['manufacturer', 'model', 'firmware_version', 'data_model', 'ssid_parameter', 'password_parameter', 'enabled'])]
 class RouterParameterMapping extends Model
 {
     /** @use HasFactory<RouterParameterMappingFactory> */
