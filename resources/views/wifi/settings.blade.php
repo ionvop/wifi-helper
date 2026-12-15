@@ -76,6 +76,14 @@
                         @enderror
                     </fieldset>
 
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend">{{ __('Confirm new Wi-Fi password') }}</legend>
+                        <x-password-toggle name="password_confirmation" />
+                        @error('password_confirmation')
+                            <p id="password_confirmation-error" class="text-error text-sm" role="alert">{{ $message }}</p>
+                        @enderror
+                    </fieldset>
+
                     <div class="alert alert-warning alert-soft items-start">
                         <label class="flex items-start gap-3 text-sm">
                             <input
