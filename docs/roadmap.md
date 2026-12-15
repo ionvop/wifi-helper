@@ -1,10 +1,10 @@
 # Implementation Roadmap — ISP Customer Wi-Fi Management PWA
 
 **Document ID:** ROADMAP-ISP-WIFI-001  
-**Version:** 1.0  
-**Status:** Draft — Phase 0 decisions recorded
+**Version:** 1.1  
+**Status:** Draft — Phase 0 decisions recorded; administrator dashboard added to scope
 **Source:** `docs/proposal.md` (SRS-ISP-WIFI-001)  
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-15
 
 ---
 
@@ -34,6 +34,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 6. **Idempotency and bounded retries.** Prevent duplicate tasks, track attempts, and stop at configured limits.
 7. **Tests with every phase.** Feature tests cover HTTP/security boundaries; unit tests cover services, status interpretation, and retry logic.
 8. **Small, reviewable increments.** Each phase should be shippable as one or more focused pull requests.
+9. **Separate administrator surface.** Keep administrator routes, views, and authorization distinct from the customer-facing interface.
 
 ---
 
@@ -52,7 +53,8 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 | 8 | PWA shell | Manifest, service worker, offline/install pages | PWA tests and manual browser checks pass |
 | 9 | Hardening and error handling | Rate limits, safe errors, security headers/cookies | Security/error tests pass |
 | 10 | Real GenieACS integration | Actual NBI connectivity and router verification | Client infrastructure tests pass |
-| 11 | Deployment and acceptance | Production config, workers, backups, final checklist | All SRS acceptance criteria verified |
+| 11 | ISP administrator dashboard | Admin authentication, customer/router/mapping management, request monitoring/retry, audit log | Admin authorization, CRUD, retry, and audit tests pass |
+| 12 | Deployment and acceptance | Production config, workers, backups, final checklist | All SRS acceptance criteria verified |
 
 ---
 
@@ -62,26 +64,28 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Goal:** Remove ambiguity before schema and UI work begins.
 
-**Status:** Complete — decisions recorded in this roadmap on 2026-12-10.
+**Status:** Complete — decisions recorded in this roadmap on 2026-12-10; administrator dashboard decision added 2026-12-15.
 
 **Decision record**
 
 | # | Decision area | Recorded decision |
 |---:|---|---|
-| 1 | Initial release scope | Approved as documented in `docs/proposal.md`: customer authentication, dashboard, account and router information, current SSID retrieval, SSID/password change requests, request status/history, PWA support, and mock GenieACS integration. Full router administration, firmware updates, router reboot, and separate-band configuration remain out of scope. |
+| 1 | Initial release scope | Approved as documented in `docs/proposal.md`: customer authentication, dashboard, account and router information, current SSID retrieval, SSID/password change requests, request status/history, PWA support, mock GenieACS integration, and the ISP administrator dashboard (customer account management, router assignment, parameter mappings, cross-customer request monitoring/retry, and audit logging). Full router administration, firmware updates, router reboot, network-wide monitoring, general-purpose GenieACS administration, and separate-band configuration remain out of scope. |
 | 2 | Authentication source | Local application `users` table with ISP-provisioned credentials and Laravel session authentication. External ISP authentication service integration is out of scope for the first release. |
 | 3 | Frontend interaction model | Blade-first UI with Tailwind CSS and Livewire/Blaze for status polling and form state. Do not add an Alpine.js dependency without separate approval. |
 | 4 | Wi-Fi bands | One combined SSID/password configuration for the first release. Separate 2.4 GHz and 5 GHz forms remain a future enhancement. |
-| 5 | GenieACS details | Version, NBI URL/port, authentication method, credentials, network path, and test router are not yet supplied. These are Phase 10 blockers only; Phases 1–9 proceed with the mock driver. |
-| 6 | Router details | Manufacturers, models, firmware versions, TR-069/TR-181 data models, and Wi-Fi parameter paths are not yet supplied. These are Phase 10 blockers only; Phases 1–9 use configurable mappings and mock data. |
+| 5 | GenieACS details | Version, NBI URL/port, authentication method, credentials, network path, and test router are not yet supplied. These are Phase 10 blockers only; Phases 1–9 and 11 proceed with the mock driver. |
+| 6 | Router details | Manufacturers, models, firmware versions, TR-069/TR-181 data models, and Wi-Fi parameter paths are not yet supplied. These are Phase 10 blockers only; Phases 1–9 and 11 use configurable mappings and mock data. |
 | 7 | Business values | Maximum 5 requests per customer per rolling 60-minute period; 10-minute cooldown between accepted requests; 60-second task timeout; 3 retries after the initial attempt at 10s, 30s, and 60s; only `Active` accounts are eligible for Wi-Fi changes. |
 | 8 | PWA branding | Name `ISP Wi-Fi Helper`; short name `Wi-Fi Helper`; theme color `#0f172a`; background color `#ffffff`; reuse existing Laravel icons temporarily until branded assets are supplied. |
-| 9 | Decision record location | Decisions are recorded in this roadmap only. No separate decision log was requested, and `docs/proposal.md` remains unchanged. |
+| 9 | Decision record location | Decisions are recorded in this roadmap. `docs/proposal.md` has been updated to include the administrator dashboard in scope. |
+| 10 | Administrator dashboard | In scope for the initial release. Implement a separate `/admin` area protected by role-based authorization. Administrators manage customer accounts, router assignments, router parameter mappings, and configuration requests, and can retry supported failures. Administrative actions are audited. The admin interface is not part of the customer PWA. |
 
 **Exit criteria**
 
 - No blocking decision remains open before Phase 3.
 - GenieACS/router unknowns are explicitly marked as Phase 10 blockers, not Phase 1–9 blockers.
+- Administrator dashboard scope is recorded and does not conflict with the out-of-scope list.
 
 ---
 
@@ -547,7 +551,58 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 ---
 
-### Phase 11 — Deployment and acceptance
+### Phase 11 — ISP Administrator Dashboard
+
+**Goal:** Give ISP staff a secure, separate interface for managing customers, routers, parameter mappings, and configuration requests.
+
+**Status:** Planned — scope added on 2026-12-15.
+
+**Steps**
+
+1. Add a `role` column to `users` (`customer` or `admin`) with a safe default of `customer`, and add an `AdminAuditLog` model and migration.
+2. Add an `EnsureAdmin` middleware and protect all `/admin` routes with `auth`, `EnsureActiveAccount`, and `EnsureAdmin`.
+3. Implement `Admin\DashboardController` with summary counts for customers, routers, request statuses, and recent failures.
+4. Implement customer management:
+   - List/search customers.
+   - Create, view, and update customer accounts.
+   - Reset customer passwords.
+   - Suspend, deactivate, and reactivate accounts.
+5. Implement router assignment management:
+   - List/search routers.
+   - Assign and reassign routers.
+   - Update router metadata and management status.
+6. Implement router parameter mapping management:
+   - List/search mappings.
+   - Create, update, enable, and disable mappings.
+7. Implement cross-customer request monitoring:
+   - List/filter requests by status, customer, router, and date.
+   - Show request details without exposing Wi-Fi passwords.
+   - Retry supported failed requests through the existing queue workflow.
+8. Add an audit log for administrative actions, excluding secrets.
+9. Add a separate admin layout and navigation; do not include admin routes in the customer PWA manifest or service worker scope.
+10. Add validation requests for admin forms and field-specific error messages.
+
+**Tests**
+
+- Customer and guest requests to `/admin` routes return 403 or redirect to login.
+- Administrator can view the dashboard summary.
+- Administrator can create, update, suspend, and reactivate a customer.
+- Administrator can assign and reassign a router.
+- Administrator can create, update, enable, and disable a parameter mapping.
+- Administrator can filter requests and retry a supported failed request.
+- Retry respects idempotency, retry budget, and status transitions.
+- Administrative actions create audit entries without secrets.
+- Admin pages never expose Wi-Fi passwords or GenieACS credentials.
+
+**Exit criteria**
+
+- Admin authorization, CRUD, retry, and audit tests pass.
+- Customers cannot access administrator routes or operations.
+- The admin interface is excluded from the customer PWA scope.
+
+---
+
+### Phase 12 — Deployment and acceptance
 
 **Goal:** Deploy the application and verify the SRS acceptance criteria.
 
@@ -561,18 +616,20 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - `QUEUE_CONNECTION=database`
    - GenieACS driver and credentials
 2. Run migrations and seed required router parameter mappings.
-3. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=60`; use a process supervisor in production.
-4. Configure the Laravel scheduler cron entry so the stale `Pending` request sweeper runs every minute.
-5. Configure backups for the SQLite database and uploaded assets.
-6. Configure HTTPS, domain, and PWA asset serving.
-7. Configure failed-job monitoring and log rotation.
-8. Run the full verification suite:
-   - `php artisan test --compact`
-   - `vendor/bin/pint --dirty --format agent`
-   - `vendor/bin/phpstan analyse --memory-limit=1G`
-   - `npm run build`
-9. Execute the final acceptance checklist in section 6.
-10. Obtain client sign-off against SRS section 14.
+3. Provision at least one administrator account and document the provisioning/revocation process.
+4. Verify administrator routes are inaccessible to customer accounts.
+5. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=60`; use a process supervisor in production.
+6. Configure the Laravel scheduler cron entry so the stale `Pending` request sweeper runs every minute.
+7. Configure backups for the SQLite database and uploaded assets.
+8. Configure HTTPS, domain, and PWA asset serving.
+9. Configure failed-job monitoring and log rotation.
+10. Run the full verification suite:
+    - `php artisan test --compact`
+    - `vendor/bin/pint --dirty --format agent`
+    - `vendor/bin/phpstan analyse --memory-limit=1G`
+    - `npm run build`
+11. Execute the final acceptance checklist in section 6.
+12. Obtain client sign-off against SRS section 14.
 
 **Exit criteria**
 
@@ -621,6 +678,12 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 | 15 | Mock GenieACS mode works without ACS access | Phase 5 |
 | 16 | Real GenieACS integration works with test routers | Phase 10 |
 | 17 | Responsive interface works on supported browsers | Phases 3, 4, 8 |
+| 18 | Administrators authenticate and access a dedicated dashboard | Phase 11 |
+| 19 | Administrators manage customer accounts | Phase 11 |
+| 20 | Administrators assign routers and manage parameter mappings | Phase 11 |
+| 21 | Administrators monitor and retry configuration requests | Phase 11 |
+| 22 | Administrative actions are audited | Phase 11 |
+| 23 | Customers cannot access administrator functionality | Phase 11 |
 
 ---
 
@@ -636,16 +699,17 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 | 3.6 Configuration history | FR-WEB-038–041 | Phase 7 |
 | 3.7 PWA functionality | FR-WEB-042–052 | Phase 8 |
 | 3.8 Error handling | FR-WEB-053–057 | Phases 5, 9 |
-| 4 External interfaces | UI, browser, DB, NBI | Phases 3, 5, 8 |
-| 5 Database requirements | Users, routers, requests, mappings | Phase 1 |
+| 3.9 ISP administrator dashboard | FR-WEB-058–068 | Phase 11 |
+| 4 External interfaces | UI, browser, DB, NBI | Phases 3, 5, 8, 11 |
+| 5 Database requirements | Users, routers, requests, mappings, audit logs | Phases 1, 11 |
 | 6 Architecture | Services, jobs, retry/idempotency | Phases 5, 6 |
-| 7 Non-functional | Performance, security, reliability, maintainability | Phases 1, 3, 6, 9, 11 |
+| 7 Non-functional | Performance, security, reliability, maintainability, administration | Phases 1, 3, 6, 9, 11, 12 |
 | 8 Error scenarios | Expected error behavior | Phase 9 |
 | 9 Testing | Unit, feature, PWA, mock, real integration | All phases |
-| 10 Deployment | Environment, workers, HTTPS, backups | Phase 11 |
+| 10 Deployment | Environment, workers, HTTPS, backups, admin access | Phase 12 |
 | 11 Client dependencies | GenieACS/router/customer inputs | Phase 0 decisions; Phase 10 inputs |
-| 12 Out of scope | Excluded features | Guardrail throughout |
-| 14 Acceptance criteria | Final sign-off | Phase 11 |
+| 12 Out of scope | Excluded features; administrator dashboard is in scope | Guardrail throughout |
+| 14 Acceptance criteria | Final sign-off | Phase 12 |
 
 ---
 
@@ -661,7 +725,8 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 8. PWA manifest, service worker, offline page, and install guide.
 9. Hardening, rate limits, and error pages.
 10. Real GenieACS configuration and router mapping updates.
-11. Deployment configuration and final acceptance verification.
+11. ISP administrator dashboard: role, middleware, customer/router/mapping management, request monitoring/retry, and audit log.
+12. Deployment configuration and final acceptance verification.
 
 ---
 
@@ -670,14 +735,17 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 | Risk / guardrail | Mitigation |
 |---|---|
 | Proposal says Blade/Alpine; starter kit includes Livewire/Blaze | Phase 0 decision: keep Blade-first and use Livewire/Blaze for status polling and form state |
-| GenieACS access delayed | Mock driver unblocks Phases 1–9; real integration is isolated in Phase 10 |
+| GenieACS access delayed | Mock driver unblocks Phases 1–9 and 11; real integration is isolated in Phase 10 |
 | Unknown router parameter paths | Configurable `router_parameter_mappings` table and client input gate |
 | Duplicate configuration tasks | Idempotency key, active-request check, job-level task-state check |
 | False success on task acceptance | Verify SSID through GenieACS before marking `Successful` |
 | Password leakage | No password column, no password in responses/logs, encrypted short-lived retry storage only if required |
 | Service worker caching sensitive pages | Cache static assets only; never cache authenticated HTML/JSON |
 | SQLite queue contention | Keep jobs short, use bounded retries, monitor workers in production |
-| Scope creep into router administration | Treat SRS section 12 as a hard boundary |
+| Administrator privilege escalation | Role-based `EnsureAdmin` middleware, server-side authorization on every admin route, and tests proving customers receive 403 |
+| Admin dashboard scope creep into network-wide monitoring | Keep the admin dashboard limited to customer, router, mapping, and request management; network-wide monitoring and general-purpose GenieACS administration remain out of scope |
+| Sensitive data in audit logs | Store only allow-listed fields; never store Wi-Fi passwords or GenieACS credentials |
+| Scope creep into router administration | Treat SRS section 12 as a hard boundary; the administrator dashboard is limited to account, router-assignment, mapping, and request management |
 
 ---
 
@@ -692,4 +760,6 @@ A phase is complete only when:
 - Frontend assets are rebuilt if views, CSS, or JS changed.
 - No plaintext Wi-Fi password appears in code, database, logs, responses, or frontend assets.
 - Customer-facing errors are understandable and do not expose infrastructure details.
+- Administrator routes are protected by role-based authorization and covered by tests.
+- Administrative actions are audited without storing secrets.
 - This roadmap's phase exit criteria are checked and accepted.
