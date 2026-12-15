@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
             $driver = config('genieacs.driver');
 
             return match ($driver) {
-                'mock' => new MockGenieAcsClient,
+                'mock' => new MockGenieAcsClient($this->app->make('cache')->store()),
                 'api' => new GenieAcsApiClient,
                 default => throw new \InvalidArgumentException("Unsupported GenieACS driver: {$driver}"),
             };
