@@ -51,6 +51,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Administrator Retry Cap
+    |--------------------------------------------------------------------------
+    |
+    | The maximum number of times an administrator may retry a failed or
+    | timed-out request that still has a GenieACS task to resume.
+    |
+    */
+
+    'admin_retry_limit' => env('GENIEACS_ADMIN_RETRY_LIMIT', 3),
+
+    /*
+    |--------------------------------------------------------------------------
     | Stale Pending Request Sweeper
     |--------------------------------------------------------------------------
     |
