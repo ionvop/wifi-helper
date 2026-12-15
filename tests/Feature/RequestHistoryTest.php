@@ -80,10 +80,10 @@ test('history shows completion time when available', function () {
         ->get(route('wifi.requests.history'))
         ->assertOk()
         ->assertSee('Completed-WiFi')
-        ->assertSee($completedAt->format('Y-m-d H:i'))
+        ->assertSee($completedAt->format('M j, Y g:i A'))
         ->assertSee('Active-WiFi')
-        ->assertSee('Successful')
-        ->assertSee('Processing');
+        ->assertSee('Done')
+        ->assertSee('Updating');
 });
 
 test('history never contains password fields', function () {
