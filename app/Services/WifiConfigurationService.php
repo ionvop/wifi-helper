@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\WifiRequestStatus;
 use App\Models\WifiChangeRequest;
+use Illuminate\Support\Facades\DB;
 
 class WifiConfigurationService
 {
@@ -54,6 +55,50 @@ class WifiConfigurationService
         return $this->transition($request, WifiRequestStatus::Pending, WifiRequestStatus::TimedOut, [
             'error_message' => 'The Wi-Fi change took too long. Please try again.',
         ]);
+    }
+
+    /**
+     * Return a failed or timed-out request to processing for an administrator retry.
+     */
+    public function markRetried(WifiChangeRequest $request): bool
+    {
+        if (! $request->isRetryable()) {
+            return false;
+        }
+
+        $submittedAt = now();
+        $limit = $request->retryLimit();
+
+        $updated = WifiChangeRequest::where('id', $request->id)
+            ->whereIn('status', [WifiRequestStatus::Failed->value, WifiRequestStatus::TimedOut->value])
+            ->whereNotNull('genieacs_task_id')
+            ->where('genieacs_task_id', '!=', '')
+            ->where('admin_retry_count', '<', $limit)
+            ->update([
+                'status' => WifiRequestStatus::Processing->value,
+                'submitted_at' => $submittedAt,
+                'completed_at' => null,
+                'error_message' => null,
+                'attempts' => 0,
+                'admin_retry_count' => DB::raw('admin_retry_count + 1'),
+                'wifi_password_encrypted' => null,
+                'wifi_password_expires_at' => null,
+            ]);
+
+        if ($updated > 0) {
+            $request->forceFill([
+                'status' => WifiRequestStatus::Processing,
+                'submitted_at' => $submittedAt,
+                'completed_at' => null,
+                'error_message' => null,
+                'attempts' => 0,
+                'admin_retry_count' => $request->admin_retry_count + 1,
+                'wifi_password_encrypted' => null,
+                'wifi_password_expires_at' => null,
+            ]);
+        }
+
+        return $updated > 0;
     }
 
     /**
