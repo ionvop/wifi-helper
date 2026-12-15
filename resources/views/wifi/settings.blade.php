@@ -61,7 +61,7 @@
                             placeholder="{{ __('For example: Home Wi-Fi') }}"
                             @error('ssid') aria-invalid="true" aria-describedby="ssid-error" @enderror
                         >
-                        <p class="label">{{ __("This is the name you'll see when connecting to Wi-Fi.") }}</p>
+                        <p class="label whitespace-normal">{{ __("This is the name you'll see when connecting to Wi-Fi.") }}</p>
                         @error('ssid')
                             <p id="ssid-error" class="text-error text-sm" role="alert">{{ $message }}</p>
                         @enderror
@@ -70,7 +70,7 @@
                     <fieldset class="fieldset">
                         <legend class="fieldset-legend">{{ __('New Wi-Fi password') }}</legend>
                         <x-password-toggle />
-                        <p class="label">{{ __("Use at least 8 characters. You'll need this to reconnect your devices.") }}</p>
+                        <p class="label whitespace-normal">{{ __("Use at least 8 characters. You'll need this to reconnect your devices.") }}</p>
                         @error('password')
                             <p id="password-error" class="text-error text-sm" role="alert">{{ $message }}</p>
                         @enderror
