@@ -67,6 +67,6 @@ class WifiController extends Controller
         });
 
         return redirect()->route('wifi.requests.status')
-            ->with('status', __('Your Wi-Fi change request has been accepted.'));
+            ->with('status', __('We received your request. We will update your Wi-Fi shortly.'));
     }
 }
