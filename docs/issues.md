@@ -155,7 +155,7 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 2. **`DatabaseSeeder` creates `test@example.com` / `password`** — running `migrate --seed` in production would provision a known-credential account.
 3. **Synchronous GenieACS calls on page render** — `DashboardController`, `RouterController`, and `WifiController::create` each make 2 blocking NBI calls (up to 60 s each) inside the request. This directly conflicts with NFR-WEB-001 (3 s page load).
 4. **`ShouldBeUnique` without `uniqueFor`** relies on the cache lock driver; with `CACHE_STORE=array`/`file` uniqueness is weak.
-5. **`MockGenieAcsClient` is bound with `bind`, not `singleton`** — state (applied SSID) resets between resolutions, so a real queued (non-`sync`) run would fail SSID verification.
+5. ✅ **`MockGenieAcsClient` state now survives separate queue processes** (fixed): task status and applied SSID are persisted in the cache, so a real queued (non-`sync`) run completes and verifies correctly. The client remains `bind`-scoped, which is fine because no per-instance state is required.
 6. **`manifest.json`** marks the same PNG as `"any maskable"` — Chrome warns maskable icons need safe-zone padding.
 7. **`composer.json`** declares `"php": "^8.3"` while `AGENTS.md` states PHP 8.4.
 
