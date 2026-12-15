@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'wifi-helper-static-v1';
+const CACHE_VERSION = 'wifi-helper-static-v2';
 
 const STATIC_ASSETS = [
     '/offline.html',
@@ -34,6 +34,11 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(request.url);
 
     if (request.method !== 'GET' || url.origin !== self.location.origin) {
+        return;
+    }
+
+    // Administrator pages are not part of the customer PWA.
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) {
         return;
     }
 
