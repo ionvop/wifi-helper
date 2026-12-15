@@ -1,8 +1,18 @@
 const OFFLINE_MESSAGE = 'You are offline. Wi-Fi changes cannot be submitted until the connection returns.';
+const INSTALL_PROMPT_STORAGE_KEY = 'pwa-install-prompt-dismissed';
+const MOBILE_VIEW_QUERY = '(max-width: 1023px)';
 
 function dispatchPwaEvent(name, detail = {}) {
     window.dispatchEvent(new CustomEvent(name, { detail }));
 }
+
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    dispatchPwaEvent('pwa:install-available');
+});
 
 function updateConnectivityState() {
     const isOffline = ! navigator.onLine;
@@ -120,8 +130,84 @@ function initializeOfflineWarning() {
     warning.hidden = navigator.onLine;
 }
 
+function isMobileView() {
+    return window.matchMedia(MOBILE_VIEW_QUERY).matches;
+}
+
+function isRunningAsInstalledApp() {
+    return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true;
+}
+
+function hasDismissedInstallPrompt() {
+    try {
+        return sessionStorage.getItem(INSTALL_PROMPT_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function rememberInstallPromptDismissed() {
+    try {
+        sessionStorage.setItem(INSTALL_PROMPT_STORAGE_KEY, '1');
+    } catch {
+        // Ignore storage failures (e.g. private browsing).
+    }
+}
+
+function canShowInstallPrompt() {
+    return isMobileView()
+        && ! isRunningAsInstalledApp()
+        && ! hasDismissedInstallPrompt()
+        && deferredInstallPrompt !== null;
+}
+
+function initializeInstallPrompt() {
+    const modal = document.querySelector('[data-pwa-install-modal]');
+
+    if (! modal) {
+        return;
+    }
+
+    const installButton = modal.querySelector('[data-pwa-install-button]');
+
+    const showPromptIfEligible = () => {
+        if (canShowInstallPrompt() && ! modal.open) {
+            modal.showModal();
+        }
+    };
+
+    modal.addEventListener('close', rememberInstallPromptDismissed);
+
+    installButton?.addEventListener('click', async () => {
+        if (! deferredInstallPrompt) {
+            return;
+        }
+
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+
+        try {
+            promptEvent.prompt();
+            await promptEvent.userChoice;
+        } finally {
+            modal.close();
+        }
+    });
+
+    window.addEventListener('pwa:install-available', showPromptIfEligible);
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        rememberInstallPromptDismissed();
+        modal.close();
+    });
+
+    showPromptIfEligible();
+}
+
 initializeConnectivityIndicator();
 initializeOfflineSubmissionGuard();
 initializeOfflineWarning();
 initializeUpdatePrompt();
+initializeInstallPrompt();
 registerServiceWorker();
