@@ -26,7 +26,7 @@
             @endauth
 
             <div class="drawer-content flex min-h-screen flex-col">
-                <header class="border-b border-base-300 bg-base-100">
+                <header class="sticky top-0 z-10 border-b border-base-300 bg-base-100/90 shadow-sm backdrop-blur-md">
                     <div class="navbar mx-auto w-full max-w-6xl px-4 py-2 sm:px-6 sm:py-3">
                         <div class="navbar-start gap-2">
                             @auth
