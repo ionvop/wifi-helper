@@ -82,6 +82,8 @@
             @endauth
         </div>
 
+        <x-pwa-install-prompt />
+
         @livewireScripts
     </body>
 </html>
