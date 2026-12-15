@@ -30,7 +30,8 @@ test('status page shows the authenticated customers request only', function () {
         ->assertOk()
         ->assertSee('Owned-Status-WiFi')
         ->assertSee('#'.$request->id)
-        ->assertSee('Processing')
+        ->assertSee('Updating')
+        ->assertSee('data-status="processing"', false)
         ->assertDontSee('Foreign-Status-WiFi');
 });
 
@@ -47,7 +48,8 @@ test('status page shows request details and a customer safe error message', func
         ->get(route('wifi.requests.status', $request))
         ->assertOk()
         ->assertSee('#'.$request->id)
-        ->assertSee('Failed')
+        ->assertSee("Didn't work")
+        ->assertSee('data-status="failed"', false)
         ->assertSee($submittedAt->format('Y-m-d H:i'))
         ->assertSee('Failed-WiFi')
         ->assertSee('The Wi-Fi change could not be applied. Please try again.')
@@ -80,8 +82,8 @@ test('status page shows an empty state when the customer has no requests', funct
     $this->actingAs($user)
         ->get(route('wifi.requests.status'))
         ->assertOk()
-        ->assertSee('No configuration requests yet.')
-        ->assertSee('Change Wi-Fi settings');
+        ->assertSee('No changes yet')
+        ->assertSee('Change your Wi-Fi');
 });
 
 test('active request page refreshes status from the database', function () {
@@ -95,7 +97,8 @@ test('active request page refreshes status from the database', function () {
 
     $component = Livewire::test('request-status-poller', ['wifiChangeRequestId' => $request->id])
         ->assertSet('wifiChangeRequestId', $request->id)
-        ->assertSee('Processing')
+        ->assertSee('Updating')
+        ->assertSee('data-status="processing"', false)
         ->assertSeeHtml('wire:poll.3000ms="refreshStatus"');
 
     $request->forceFill([
@@ -104,7 +107,8 @@ test('active request page refreshes status from the database', function () {
     ])->save();
 
     $component->call('refreshStatus')
-        ->assertSee('Successful')
+        ->assertSee('Done')
+        ->assertSee('data-status="successful"', false)
         ->assertDontSeeHtml('wire:poll.3000ms="refreshStatus"');
 });
 
