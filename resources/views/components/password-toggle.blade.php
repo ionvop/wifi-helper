@@ -1,27 +1,41 @@
+@props([
+    'name' => 'password',
+    'id' => null,
+    'autocomplete' => 'new-password',
+    'error' => null,
+])
+
+@php
+    $id = $id ?? $name;
+    $errorKey = $error ?? $name;
+@endphp
+
 <div
-    class="flex items-center gap-2"
+    class="relative"
     x-data="{ showPassword: false }"
 >
     <input
-        id="password"
-        name="password"
+        id="{{ $id }}"
+        name="{{ $name }}"
         x-bind:type="showPassword ? 'text' : 'password'"
         type="password"
-        autocomplete="new-password"
+        autocomplete="{{ $autocomplete }}"
         minlength="8"
         maxlength="63"
         required
-        class="input input-lg min-w-0 flex-1"
-        @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
+        class="input input-lg w-full pr-12"
+        @error($errorKey) aria-invalid="true" aria-describedby="{{ $errorKey }}-error" @enderror
     >
     <button
         type="button"
         x-on:click="showPassword = ! showPassword"
+        aria-pressed="false"
         x-bind:aria-pressed="showPassword.toString()"
+        aria-label="{{ __('Show password') }}"
         x-bind:aria-label="showPassword ? @js(__('Hide password')) : @js(__('Show password'))"
-        class="btn btn-outline btn-lg shrink-0"
-        x-text="showPassword ? @js(__('Hide')) : @js(__('Show'))"
+        class="btn btn-ghost btn-sm btn-circle absolute inset-y-0 right-2 my-auto"
     >
-        {{ __('Show') }}
+        <x-icon name="eye" x-show="! showPassword" />
+        <x-icon name="eye-slash" x-show="showPassword" style="display: none;" />
     </button>
 </div>
