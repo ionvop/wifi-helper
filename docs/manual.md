@@ -2,7 +2,7 @@
 
 **Application:** ISP Wi-Fi Helper (PWA)
 **Audience:** ISP customers, ISP administrators, system administrators
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-15
 
 ---
 
@@ -11,10 +11,10 @@
 | Role | Who | Interface | What they can do |
 |---|---|---|---|
 | **ISP Customer** | End subscriber with an ISP-provisioned account | Web browser / installed PWA | Log in, view account and router, view current Wi-Fi name, request SSID/password changes, track request status, view history, install the app |
-| **ISP Administrator** | ISP staff managing subscribers | **No admin UI yet** — database / Artisan | Create customer accounts, assign routers, register router parameter mappings, suspend or reactivate accounts |
+| **ISP Administrator** | ISP staff managing subscribers | Admin dashboard at `/admin` (web browser) | View dashboard summary, create and manage customer accounts, assign routers, register router parameter mappings, suspend or reactivate accounts, monitor and retry configuration requests, review the audit log |
 | **System Administrator** | Hosting / operations staff | Server shell, `.env`, logs | Deploy, configure GenieACS, run queue workers, monitor failures, back up data, maintain security |
 
-> **Important:** Only the **customer** role has a user interface today. Administrator duties are performed through Artisan/Tinker and the database. A dedicated admin dashboard is explicitly out of scope for the first release (see `docs/proposal.md` §12 and `docs/roadmap.md` Phase 0 decision 1).
+> **Important:** The **customer** and **ISP administrator** roles each have their own interface. The administrator dashboard is a separate, role-protected area at `/admin`; it is not part of the customer PWA. Administrator duties can also be performed through Artisan/Tinker and the database as a fallback (see §3).
 
 ---
 
@@ -211,18 +211,26 @@ Open **PWA install guide** in the navigation, or follow these steps.
 
 ### 3.1 Scope of the role today
 
-There is **no admin web interface**. Administrators work through Artisan/Tinker and the database. Four recurring tasks:
+The administrator dashboard is available at **`/admin`**. It is a separate, role-protected area and is **not** part of the customer PWA. Administrators sign in through the standard `/login` page with an account whose role is `admin` and are redirected to `/admin`; customer accounts cannot access `/admin`.
+
+The dashboard covers these recurring tasks:
 
 1. Create and maintain customer accounts.
 2. Assign routers to customers.
 3. Register router parameter mappings (which TR-069/TR-181 parameters hold SSID and password).
 4. Suspend or reactivate accounts.
+5. Monitor configuration requests across all customers and retry supported failures.
+6. Review the administrative audit log.
+
+> **Availability:** The admin dashboard is in scope for this release. If your deployment does not yet have it enabled, use the Artisan/Tinker commands in the following sections as a fallback.
 
 > **One router per customer is assumed.** The dashboard and Wi-Fi settings page both use the customer's most recently created router. Assign exactly one router per customer unless you have verified multi-router behaviour.
 
 ### 3.2 Creating a customer account
 
-Required fields on `users`:
+**Through the dashboard:** open **Customers → Create customer**, complete the fields below, and select **Create**. The action is recorded in the audit log.
+
+**Through Artisan (fallback):** the same fields are required on `users`:
 
 | Field | Notes |
 |---|---|
@@ -241,7 +249,9 @@ Then give the customer their username/email and temporary password through your 
 
 ### 3.3 Assigning a router
 
-Required fields on `routers`:
+**Through the dashboard:** open **Routers → Assign router**, choose the customer, and complete the fields below. The action is recorded in the audit log.
+
+**Through Artisan (fallback):** the same fields are required on `routers`:
 
 | Field | Notes |
 |---|---|
@@ -258,6 +268,10 @@ php artisan tinker --execute 'App\Models\Router::create(["user_id" => 2, "geniea
 ### 3.4 Registering router parameter mappings
 
 A customer **cannot** submit Wi-Fi changes until an enabled mapping exists for their router's manufacturer + model. Without it they see *"This router does not support Wi-Fi configuration yet."*
+
+**Through the dashboard:** open **Parameter mappings → Create mapping**, complete the fields below, and enable the mapping. The action is recorded in the audit log.
+
+**Through Artisan (fallback):** the same fields are required on `router_parameter_mappings`:
 
 | Field | Notes |
 |---|---|
@@ -276,6 +290,10 @@ php artisan tinker --execute 'App\Models\RouterParameterMapping::create(["manufa
 
 ### 3.5 Suspending and reactivating accounts
 
+**Through the dashboard:** open **Customers**, select the customer, and choose **Suspend** or **Reactivate**. The action is recorded in the audit log.
+
+**Through Artisan (fallback):**
+
 ```bash
 # Suspend
 php artisan tinker --execute 'App\Models\User::where("username", "jane.cruz")->update(["status" => "suspended"]);'
@@ -286,16 +304,26 @@ php artisan tinker --execute 'App\Models\User::where("username", "jane.cruz")->u
 
 **Effect:** a suspended/inactive customer is signed out on their next page load and returned to the login page with a notice. They cannot sign back in until reactivated. Their existing requests and history are preserved.
 
-### 3.6 Handling customer escalations
+### 3.6 Monitoring and retrying requests
+
+Open **Requests** in the admin dashboard to see configuration requests across all customers. You can filter by status, customer, router, and date.
+
+Each row shows the request ID, customer, router, requested Wi-Fi name, status, submission time, completion time, and attempts. Select a request to see its details and customer-safe error message.
+
+**Retrying a failed request:** select **Retry** on a failed or timed-out request that supports retry. The retry uses the same background queue, idempotency rules, retry budget, and status transitions as a customer submission. Retries are recorded in the audit log.
+
+> Wi-Fi passwords are never displayed in the admin dashboard, request details, or audit log.
+
+### 3.7 Handling customer escalations
 
 | Customer says | Check | Action |
 |---|---|---|
-| "I can't log in" | `users.status` | Set to `active` if suspended/inactive |
-| "I have no router" | `routers` rows for that `user_id` | Assign a router |
-| "It says my router isn't supported" | `router_parameter_mappings` for that manufacturer/model | Register an enabled mapping |
-| "My request keeps failing" | `wifi_change_requests.error_message` for that user | Verify `genieacs_device_id`, router online status, and parameter paths |
-| "My request timed out" | `submitted_at` vs `completed_at`, `attempts` | Confirm the router is reachable in GenieACS; ask them to retry |
-| "I can't submit — too many requests" | Count of requests in the last 60 minutes | Explain the 5/hour limit and 10-minute cooldown |
+| "I can't log in" | **Customers** → account status | Set to **Active** if suspended/inactive |
+| "I have no router" | **Routers** → customer assignment | Assign a router |
+| "It says my router isn't supported" | **Parameter mappings** for that manufacturer/model | Register an enabled mapping |
+| "My request keeps failing" | **Requests** → request details and error message | Verify `genieacs_device_id`, router online status, and parameter paths |
+| "My request timed out" | **Requests** → submitted/completed time and attempts | Confirm the router is reachable in GenieACS; retry or ask them to retry |
+| "I can't submit — too many requests" | **Requests** → count in the last 60 minutes | Explain the 5/hour limit and 10-minute cooldown |
 
 Useful read-only query:
 
@@ -303,14 +331,16 @@ Useful read-only query:
 php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")->latest("id")->limit(10)->get(["id","user_id","requested_ssid","status","error_message","submitted_at"])->toArray());'
 ```
 
-### 3.7 Administrator checklist
+### 3.8 Administrator checklist
 
+- [ ] Administrator account has `role = admin`
 - [ ] Account created with unique `username` and `email`, `status = active`
 - [ ] Router assigned with a valid `genieacs_device_id`
 - [ ] Router `manufacturer` / `model` / `firmware_version` match a mapping
 - [ ] Enabled parameter mapping exists (exact firmware or `NULL` fallback)
 - [ ] Customer told their login identifier and temporary password
 - [ ] Customer told that all devices will disconnect when the Wi-Fi changes
+- [ ] Audit log reviewed for recent administrative changes
 
 ---
 
@@ -338,6 +368,8 @@ php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")-
 | `GENIEACS_PASSWORD_REPLAY_TTL_SECONDS` | Encrypted password retention window | `120` |
 | `GENIEACS_STALE_PENDING_TIMEOUT_SECONDS` | Age at which a `Pending` request is swept to `Timed out` | Retry budget (`100` with defaults) |
 | `TRUSTED_PROXIES` | Comma-separated proxy IPs | — |
+
+> Administrator accounts are ordinary `users` rows with `role = admin`. Provision the first administrator through a one-time Artisan command, then use the admin dashboard for subsequent accounts.
 
 > **Never** expose GenieACS credentials to the browser. They are read only from server-side config.
 
@@ -391,6 +423,8 @@ Back up the SQLite database file and `storage/`. The database holds accounts, ro
 - `Cache-Control: no-store` on all authenticated responses.
 - Service worker caches **static assets only** — never authenticated HTML or JSON.
 - Wi-Fi passwords are never stored in plaintext, never logged, and never returned to the browser.
+- Administrator routes (`/admin/*`) require `role = admin`; customer accounts receive 403.
+- Administrative actions are recorded in the audit log without Wi-Fi passwords or GenieACS credentials.
 
 ### 4.7 Frontend build and PWA assets
 
@@ -420,6 +454,8 @@ php artisan migrate:fresh --seed
 
 Creates a demo customer: **username** `demo-customer`, **email** `test@example.com`, **password** `password`, with one router and three historical requests, using the mock GenieACS driver.
 
+To exercise the administrator dashboard, create an administrator account with `role = admin` (for example, via the seeder or Artisan).
+
 > The public landing page at `/` is still the framework default. Share the **`/login`** URL with customers.
 
 ---
@@ -441,6 +477,8 @@ Creates a demo customer: **username** `demo-customer`, **email** `test@example.c
 **Router status:** `Online`, `Offline`, `Unknown` — displayed to the customer as management status.
 
 **Account status:** `Active` (can sign in and change Wi-Fi), `Suspended`, `Inactive` (cannot sign in).
+
+**User role:** `customer` (customer interface) or `admin` (administrator interface). Administrator accounts do not access customer-only pages.
 
 ### B. Request lifecycle
 
@@ -471,7 +509,23 @@ stateDiagram-v2
 | `/wifi/history` | `wifi.requests.history` | Active customer |
 | `/account` | `account.show` | Active customer |
 | `/pwa/install` | `pwa.install` | Active customer |
+| `/admin` | `admin.dashboard` | Administrator only |
+| `/admin/customers` | `admin.customers.index` | Administrator only |
+| `/admin/customers/create` | `admin.customers.create` | Administrator only |
+| `/admin/customers/{user}/edit` | `admin.customers.edit` | Administrator only |
+| `/admin/routers` | `admin.routers.index` | Administrator only |
+| `/admin/routers/create` | `admin.routers.create` | Administrator only |
+| `/admin/routers/{router}/edit` | `admin.routers.edit` | Administrator only |
+| `/admin/parameter-mappings` | `admin.mappings.index` | Administrator only |
+| `/admin/parameter-mappings/create` | `admin.mappings.create` | Administrator only |
+| `/admin/parameter-mappings/{mapping}/edit` | `admin.mappings.edit` | Administrator only |
+| `/admin/requests` | `admin.requests.index` | Administrator only |
+| `/admin/requests/{wifiChangeRequest}` | `admin.requests.show` | Administrator only |
+| `/admin/requests/{wifiChangeRequest}/retry` | `admin.requests.retry` | Administrator only |
+| `/admin/audit-logs` | `admin.audit-logs.index` | Administrator only |
 | `/up` | health check | Public |
+
+Administrator routes are protected by `auth`, `EnsureActiveAccount`, and `EnsureAdmin`; customer accounts receive 403.
 
 PWA assets (`/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/*`) are served directly from `public/` by the web server, not by Laravel routes.
 
@@ -479,7 +533,8 @@ PWA assets (`/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/*`)
 
 | Table | Purpose | Key fields |
 |---|---|---|
-| `users` | Customer accounts | `username`, `email`, `isp_customer_id`, `status`, `password` |
+| `users` | Customer and administrator accounts | `username`, `email`, `isp_customer_id`, `role`, `status`, `password` |
 | `routers` | Assigned CPE | `user_id`, `genieacs_device_id`, `manufacturer`, `model`, `firmware_version`, `status` |
 | `router_parameter_mappings` | SSID/password parameter paths per model | `manufacturer`, `model`, `firmware_version`, `ssid_parameter`, `password_parameter`, `enabled` |
 | `wifi_change_requests` | Request history and state | `user_id`, `router_id`, `requested_ssid`, `status`, `error_message`, `attempts`, `submitted_at`, `completed_at` |
+| `admin_audit_logs` | Administrative action history | `admin_user_id`, `action`, `auditable_type`, `auditable_id`, `changes`, `ip_address`, `created_at` |
