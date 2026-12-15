@@ -2,32 +2,27 @@
 
 use App\Models\User;
 
-test('authenticated pages render the collapsible navigation drawer', function () {
+test('authenticated pages render the desktop navigation and mobile dock', function () {
     $user = User::factory()->active()->create();
 
     $response = $this->actingAs($user)->get(route('dashboard'));
 
     $response->assertOk()
-        ->assertSee('lg:drawer-open', false)
-        ->assertSee('id="main-navigation-drawer"', false)
-        ->assertSee('drawer-toggle', false)
-        ->assertSee('drawer-button', false)
-        ->assertSee('drawer-side', false)
-        ->assertSee('drawer-overlay', false)
         ->assertSee('aria-label="'.__('Main navigation').'"', false)
-        ->assertSee('menu-active', false)
+        ->assertSee('hidden lg:block', false)
+        ->assertSee('dock dock-sm lg:hidden', false)
+        ->assertSee('dock-active', false)
         ->assertSee('aria-current="page"', false)
-        ->assertSee(__('Dashboard'))
-        ->assertSee(__('Wi-Fi settings'))
-        ->assertSee(__('Request status'))
-        ->assertSee(__('History'))
-        ->assertSee(__('Account'))
-        ->assertSee(__('PWA install guide'));
+        ->assertSee(__('Home'))
+        ->assertSee(__('Change Wi-Fi'))
+        ->assertSee(__('Previous changes'))
+        ->assertSee(__('My account'))
+        ->assertDontSee(__('PWA install guide'));
 });
 
-test('guests do not see the navigation drawer', function () {
+test('guests do not see the authenticated navigation', function () {
     $this->get(route('login'))
         ->assertOk()
-        ->assertDontSee('main-navigation-drawer')
-        ->assertDontSee('drawer-side');
+        ->assertDontSee('aria-label="'.__('Main navigation').'"', false)
+        ->assertDontSee('dock dock-sm lg:hidden', false);
 });
