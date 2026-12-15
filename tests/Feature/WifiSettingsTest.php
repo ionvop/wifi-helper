@@ -146,8 +146,10 @@ test('confirmation is required before final submission', function () {
 
 test('duplicate active submission for the same router customer and ssid is rejected', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
+    freezeTime();
     WifiChangeRequest::factory()->recycle($user, $router)->pending()->create([
         'requested_ssid' => 'New-Home-WiFi',
+        'created_at' => now()->subMinutes(15),
     ]);
     Bus::fake([ApplyWifiConfiguration::class]);
 
@@ -212,6 +214,40 @@ test('wifi submission cooldown rejects a request before ten minutes', function (
     Bus::assertNotDispatched(ApplyWifiConfiguration::class);
 });
 
+test('unsubmitted request within the cooldown window blocks a new submission', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    WifiChangeRequest::factory()->recycle($user, $router)->pending()->create([
+        'created_at' => now()->subMinutes(5),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertSessionHasErrors(['ssid' => 'Please wait before submitting another Wi-Fi change.']);
+
+    expect(WifiChangeRequest::count())->toBe(1);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('unsubmitted request outside the cooldown window does not block a submission', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    freezeTime();
+
+    WifiChangeRequest::factory()->recycle($user, $router)->pending()->create([
+        'created_at' => now()->subMinutes(15),
+    ]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    expect(WifiChangeRequest::count())->toBe(2);
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
 test('wifi submission limits are isolated per customer', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
     [, $otherRouter] = wifiSettingsUserWithRouter();
@@ -255,8 +291,10 @@ test('unsubmitted requests from another customer do not consume the rate limit',
 test('duplicate idempotency key is rejected', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
     $key = (string) Str::uuid();
+    freezeTime();
     WifiChangeRequest::factory()->recycle($user, $router)->create([
         'idempotency_key' => $key,
+        'submitted_at' => now()->subMinutes(15),
     ]);
     Bus::fake([ApplyWifiConfiguration::class]);
 
