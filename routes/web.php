@@ -26,5 +26,4 @@ Route::middleware(['auth', EnsureActiveAccount::class])->group(function (): void
     Route::get('/wifi/requests/{wifiChangeRequest?}', [RequestStatusController::class, 'show'])->name('wifi.requests.status');
     Route::get('/wifi/history', [HistoryController::class, 'index'])->name('wifi.requests.history');
     Route::view('/account', 'account.show')->name('account.show');
-    Route::view('/pwa/install', 'pwa.install')->name('pwa.install');
 });
