@@ -36,3 +36,26 @@ test('the api driver resolves the http client', function () {
 
     expect(app(GenieAcsClient::class))->toBeInstanceOf(GenieAcsApiClient::class);
 });
+
+test('the mock task completes after the simulated delay and shares state across instances', function () {
+    $client = app(GenieAcsClient::class);
+
+    $task = $client->changeWifiSettings('device-1', [
+        'ssid' => 'New-WiFi',
+        'ssidParameter' => 'Device.WiFi.SSID.1.SSID',
+        'passwordParameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
+        'password' => 'NeverEchoThisPassword123!',
+    ]);
+
+    expect($task['status'])->toBe('queued');
+
+    // A fresh resolution simulates the monitor job running in a separate process.
+    $monitor = app(GenieAcsClient::class);
+
+    expect($monitor->getTask($task['_id'])['status'])->toBe('queued');
+
+    $this->travel(6)->seconds();
+
+    expect($monitor->getTask($task['_id'])['status'])->toBe('done')
+        ->and($monitor->getWifiSettings('device-1')['ssid'])->toBe('New-WiFi');
+});
