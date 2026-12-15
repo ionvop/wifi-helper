@@ -11,7 +11,7 @@
         minlength="8"
         maxlength="63"
         required
-        class="input min-w-0 flex-1"
+        class="input input-lg min-w-0 flex-1"
         @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
     >
     <button
@@ -19,7 +19,7 @@
         x-on:click="showPassword = ! showPassword"
         x-bind:aria-pressed="showPassword.toString()"
         x-bind:aria-label="showPassword ? @js(__('Hide password')) : @js(__('Show password'))"
-        class="btn btn-outline shrink-0"
+        class="btn btn-outline btn-lg shrink-0"
         x-text="showPassword ? @js(__('Hide')) : @js(__('Show'))"
     >
         {{ __('Show') }}
