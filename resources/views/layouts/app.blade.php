@@ -20,58 +20,93 @@
         @livewireStyles
     </head>
     <body class="min-h-screen bg-base-200 text-base-content antialiased">
-        <div class="flex min-h-screen flex-col">
-            <header class="border-b border-base-300 bg-base-100">
-                <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div class="flex items-center justify-between gap-4">
-                        <a href="{{ route('home') }}" class="text-base font-semibold tracking-tight">
-                            {{ config('app.name', 'Laravel') }}
-                        </a>
+        <div class="drawer min-h-screen lg:drawer-open">
+            @auth
+                <input id="main-navigation-drawer" type="checkbox" class="drawer-toggle" />
+            @endauth
 
-                        @auth
-                            <form method="POST" action="{{ route('logout') }}">
-                                @csrf
-                                <button type="submit" class="btn btn-ghost btn-sm">
-                                    {{ __('Log out') }}
-                                </button>
-                            </form>
-                        @endauth
+            <div class="drawer-content flex min-h-screen flex-col">
+                <header class="border-b border-base-300 bg-base-100">
+                    <div class="navbar mx-auto w-full max-w-6xl px-4 py-2 sm:px-6 sm:py-3">
+                        <div class="navbar-start gap-2">
+                            @auth
+                                <label
+                                    for="main-navigation-drawer"
+                                    class="btn btn-ghost btn-square drawer-button lg:hidden"
+                                    aria-label="{{ __('Open navigation') }}"
+                                >
+                                    <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        stroke-width="1.5"
+                                        class="h-5 w-5"
+                                        aria-hidden="true"
+                                    >
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5" />
+                                    </svg>
+                                </label>
+                            @endauth
+
+                            <a href="{{ route('home') }}" class="text-base font-semibold tracking-tight">
+                                {{ config('app.name', 'Laravel') }}
+                            </a>
+                        </div>
+
+                        <div class="navbar-end">
+                            @auth
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="btn btn-ghost btn-sm">
+                                        {{ __('Log out') }}
+                                    </button>
+                                </form>
+                            @endauth
+                        </div>
                     </div>
+                </header>
 
-                    @auth
-                        <x-nav />
-                    @endauth
-                </div>
-            </header>
-
-            <div
-                data-pwa-offline-warning
-                hidden
-                class="alert alert-warning rounded-none border-0 px-6 py-2 text-center text-sm"
-                role="status"
-            >
-                {{ __('You are offline. Wi-Fi changes cannot be submitted until the connection returns.') }}
-            </div>
-
-            <div
-                data-pwa-update-banner
-                hidden
-                class="flex flex-wrap items-center justify-center gap-3 rounded-none border-0 bg-base-300 px-6 py-2 text-sm"
-                role="status"
-            >
-                <span data-pwa-update-message>{{ __('A new version is available.') }}</span>
-                <button
-                    type="button"
-                    data-pwa-update-button
-                    class="btn btn-primary btn-xs"
+                <div
+                    data-pwa-offline-warning
+                    hidden
+                    class="alert alert-warning rounded-none border-0 px-4 py-2 text-center text-sm sm:px-6"
+                    role="status"
                 >
-                    {{ __('Update now') }}
-                </button>
+                    {{ __('You are offline. Wi-Fi changes cannot be submitted until the connection returns.') }}
+                </div>
+
+                <div
+                    data-pwa-update-banner
+                    hidden
+                    class="flex flex-wrap items-center justify-center gap-3 rounded-none border-0 bg-base-300 px-4 py-2 text-sm sm:px-6"
+                    role="status"
+                >
+                    <span data-pwa-update-message>{{ __('A new version is available.') }}</span>
+                    <button
+                        type="button"
+                        data-pwa-update-button
+                        class="btn btn-primary btn-xs"
+                    >
+                        {{ __('Update now') }}
+                    </button>
+                </div>
+
+                <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+                    @yield('content')
+                </main>
             </div>
 
-            <main class="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 py-10">
-                @yield('content')
-            </main>
+            @auth
+                <div class="drawer-side">
+                    <label
+                        for="main-navigation-drawer"
+                        aria-label="{{ __('Close navigation') }}"
+                        class="drawer-overlay"
+                    ></label>
+                    <x-nav />
+                </div>
+            @endauth
         </div>
         @livewireScripts
     </body>
