@@ -109,7 +109,7 @@ class ChangeWifiRequest extends FormRequest
                     return;
                 }
 
-                $lastRequestAt = WifiChangeRequest::forUser($user)
+                $hasRecentRequest = WifiChangeRequest::forUser($user)
                     ->where(function ($query): void {
                         $query->where('submitted_at', '>', now()->subMinutes(10))
                             ->orWhere(function ($nestedQuery): void {
@@ -117,9 +117,9 @@ class ChangeWifiRequest extends FormRequest
                                     ->where('created_at', '>', now()->subMinutes(10));
                             });
                     })
-                    ->max('submitted_at');
+                    ->exists();
 
-                if ($lastRequestAt !== null) {
+                if ($hasRecentRequest) {
                     $validator->errors()->add(
                         'ssid',
                         __('Please wait before submitting another Wi-Fi change.'),
