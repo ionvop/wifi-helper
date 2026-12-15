@@ -1,35 +1,54 @@
 @extends('layouts.app')
 
-@section('title', __('Wi-Fi settings').' - '.config('app.name', 'Laravel'))
+@section('title', __('Change your Wi-Fi').' - '.config('app.name', 'Wi-Fi Helper'))
 
 @section('content')
-    <div class="card mx-auto w-full max-w-3xl border border-base-300 bg-base-100 shadow-sm">
-        <div class="card-body">
-            <h1 class="text-2xl font-semibold tracking-tight">{{ __('Wi-Fi settings') }}</h1>
-            <p class="mt-3 text-sm text-base-content/60">
-                {{ __('Enter a new Wi-Fi name and password. One combined configuration applies to all bands.') }}
+    <div class="flex flex-col gap-6">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ __('Change your Wi-Fi') }}</h1>
+            <p class="mt-2 text-base text-base-content/70">
+                {{ __("Choose a new name and password for your Wi-Fi. You'll use these to connect your devices.") }}
             </p>
+        </div>
 
-            @if ($currentSsid !== null)
-                <p class="mt-4 text-sm text-base-content/60">
-                    {{ __('Current Wi-Fi name') }}: <span class="font-medium">{{ $currentSsid }}</span>
-                </p>
-            @elseif ($ssidUnavailable !== null)
-                <p class="mt-4 text-sm text-base-content/60">{{ $ssidUnavailable }}</p>
-            @endif
+        @if ($currentSsid !== null)
+            <div class="alert alert-info alert-soft" role="status">
+                <x-icon name="wifi" class="h-5 w-5" />
+                <span>{{ __('Your Wi-Fi name is currently :name.', ['name' => $currentSsid]) }}</span>
+            </div>
+        @elseif ($ssidUnavailable !== null)
+            <div class="alert alert-warning alert-soft" role="status">
+                <x-icon name="exclamation" class="h-5 w-5" />
+                <span>{{ $ssidUnavailable }}</span>
+            </div>
+        @endif
 
-            @if ($router === null)
-                <p class="alert alert-warning mt-6" role="status">
-                    {{ __('A router must be assigned to your account before Wi-Fi settings can be changed.') }}
-                </p>
-            @else
-                <form class="mt-8 flex flex-col gap-6" method="POST" action="{{ route('wifi.settings.store') }}" data-block-offline>
-                    @csrf
+        @if ($router === null)
+            <div class="alert alert-warning" role="status">
+                <x-icon name="exclamation" class="h-5 w-5" />
+                <span>{{ __("We couldn't find your Wi-Fi router. Please contact your internet provider for help.") }}</span>
+            </div>
+        @else
+            <form
+                class="card border border-base-300 bg-base-100 shadow-sm"
+                method="POST"
+                action="{{ route('wifi.settings.store') }}"
+                data-block-offline
+            >
+                @csrf
+                <div class="card-body gap-6">
                     <input type="hidden" name="router_id" value="{{ $router->id }}">
                     <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
 
-                    <div class="flex flex-col gap-2">
-                        <label for="ssid" class="text-sm font-medium">{{ __('New Wi-Fi name') }}</label>
+                    @if ($errors->has('router_id') || $errors->has('idempotency_key'))
+                        <div class="alert alert-error alert-soft" role="alert">
+                            <x-icon name="exclamation" class="h-5 w-5" />
+                            <span>{{ $errors->first('router_id') ?: $errors->first('idempotency_key') }}</span>
+                        </div>
+                    @endif
+
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend">{{ __('New Wi-Fi name') }}</legend>
                         <input
                             id="ssid"
                             name="ssid"
@@ -37,32 +56,27 @@
                             maxlength="32"
                             autocomplete="off"
                             required
-                            value="{{ old('ssid') }}"
-                            class="input"
+                            value="{{ old('ssid', $currentSsid) }}"
+                            class="input input-lg w-full"
+                            placeholder="{{ __('For example: Home Wi-Fi') }}"
                             @error('ssid') aria-invalid="true" aria-describedby="ssid-error" @enderror
                         >
-                        <p class="text-xs text-base-content/60">{{ __('Up to 32 letters, numbers, spaces, dots, hyphens, or underscores.') }}</p>
+                        <p class="label">{{ __("This is the name you'll see when connecting to Wi-Fi.") }}</p>
                         @error('ssid')
                             <p id="ssid-error" class="text-error text-sm" role="alert">{{ $message }}</p>
                         @enderror
-                    </div>
+                    </fieldset>
 
-                    <div class="flex flex-col gap-2">
-                        <label for="password" class="text-sm font-medium">{{ __('New Wi-Fi password') }}</label>
+                    <fieldset class="fieldset">
+                        <legend class="fieldset-legend">{{ __('New Wi-Fi password') }}</legend>
                         <x-password-toggle />
-                        <p class="text-xs text-base-content/60">{{ __('8 to 63 printable characters.') }}</p>
+                        <p class="label">{{ __("Use at least 8 characters. You'll need this to reconnect your devices.") }}</p>
                         @error('password')
                             <p id="password-error" class="text-error text-sm" role="alert">{{ $message }}</p>
                         @enderror
-                        @error('router_id')
-                            <p class="text-error text-sm" role="alert">{{ $message }}</p>
-                        @enderror
-                        @error('idempotency_key')
-                            <p class="text-error text-sm" role="alert">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    </fieldset>
 
-                    <div class="alert alert-warning flex-col items-start gap-2">
+                    <div class="alert alert-warning alert-soft items-start">
                         <label class="flex items-start gap-3 text-sm">
                             <input
                                 type="checkbox"
@@ -72,7 +86,7 @@
                                 class="checkbox checkbox-primary mt-0.5"
                                 @error('confirmed') aria-invalid="true" aria-describedby="confirmed-error" @enderror
                             >
-                            <span>{{ __('I understand that connected devices may be disconnected and will need the new Wi-Fi password.') }}</span>
+                            <span>{{ __("I understand that my devices will disconnect and I'll need to reconnect them with the new password.") }}</span>
                         </label>
                         @error('confirmed')
                             <p id="confirmed-error" class="text-error text-sm" role="alert">{{ $message }}</p>
@@ -80,13 +94,14 @@
                     </div>
 
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <button type="submit" class="btn btn-primary">
-                            {{ __('Submit Wi-Fi change request') }}
+                        <button type="submit" class="btn btn-primary btn-lg gap-2">
+                            <x-icon name="check" class="h-5 w-5" />
+                            {{ __('Save my Wi-Fi changes') }}
                         </button>
-                        <a href="{{ route('dashboard') }}" class="link link-primary text-sm font-medium">{{ __('Back to dashboard') }}</a>
+                        <a href="{{ route('dashboard') }}" class="btn btn-ghost">{{ __('Cancel') }}</a>
                     </div>
-                </form>
-            @endif
-        </div>
+                </div>
+            </form>
+        @endif
     </div>
 @endsection
