@@ -46,10 +46,10 @@ test('settings page renders the combined form for an active customer', function 
     $this->actingAs($user)
         ->get(route('wifi.settings'))
         ->assertOk()
-        ->assertSee('Wi-Fi settings')
+        ->assertSee('Change your Wi-Fi')
         ->assertSee('New Wi-Fi name')
         ->assertSee('New Wi-Fi password')
-        ->assertSee('connected devices may be disconnected')
+        ->assertSee('my devices will disconnect')
         ->assertSee((string) $router->id);
 });
 
@@ -74,7 +74,7 @@ test('valid submission creates a pending request and dispatches the job', functi
     $this->actingAs($user)
         ->post(route('wifi.settings.store'), $payload)
         ->assertRedirect(route('wifi.requests.status'))
-        ->assertSessionHas('status', __('Your Wi-Fi change request has been accepted.'));
+        ->assertSessionHas('status', __('We received your request. We will update your Wi-Fi shortly.'));
 
     $request = WifiChangeRequest::sole();
 
