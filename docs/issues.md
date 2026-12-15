@@ -1,5 +1,7 @@
 # 1. Missing / partially-implemented SRS requirements
 
+> **Scope update (2026-12-15):** The ISP administrator dashboard is now in scope. See `docs/proposal.md` §3.9 and `docs/roadmap.md` Phase 11.
+
 | SRS ref | Requirement | Status |
 |---|---|---|
 | §4.5 | NBI "Retrieve devices" (list) `GET /devices` | ❌ Only `getDevice(id)` exists. No device-list operation. |
@@ -13,6 +15,7 @@
 | §7.3 NFR-WEB-021 | Statuses reflect actual execution state | ✅ A scheduled sweeper now times out stale `Pending` requests; `routes/console.php` no longer only has `inspire`. |
 | §10.6 | Backup & recovery | ❌ Not implemented (documented as an ops task only). |
 | §9.3 | Manual PWA device testing | ⚠️ Outstanding (roadmap acknowledges). |
+| §3.9 | ISP administrator dashboard (FR-WEB-058–068) | ❌ Not implemented — scope added 2026-12-15. |
 
 ---
 
@@ -173,3 +176,4 @@ If `getDevice()` succeeds (router online) but `getWifiSettings()` fails, the rou
 8. ✅ Remove the shadowed PWA routes (or move the assets out of `public/`) so headers actually apply.
 9. ✅ Add a scheduled sweeper for stale `Pending` requests.
 10. ✅ Clean up the dead code listed in §3.
+11. Implement the ISP administrator dashboard (Phase 11 in `docs/roadmap.md`).
