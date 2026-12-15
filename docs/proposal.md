@@ -2,8 +2,8 @@
 ## ISP Customer Wi-Fi Management Web Application (PWA)
 
 **Document ID:** SRS-ISP-WIFI-001  
-**Version:** 1.0  
-**Status:** Proposed / Initial Draft  
+**Version:** 1.1  
+**Status:** Proposed / Revised — administrator dashboard added to scope  
 **Application Type:** Progressive Web Application (PWA)  
 **Framework:** Laravel  
 **Frontend:** Blade, Tailwind CSS, Alpine.js  
@@ -26,6 +26,8 @@ The system shall allow authenticated customers to view their assigned router inf
 
 The Laravel application shall serve as both the customer-facing frontend and the backend service responsible for business logic, database operations, authentication, and GenieACS integration.
 
+The system shall also provide ISP administrators with a dedicated dashboard for managing customer accounts, router assignments, router parameter mappings, and configuration requests.
+
 ## 1.2 Scope
 
 The system shall provide the following capabilities:
@@ -44,8 +46,17 @@ The system shall provide the following capabilities:
 - Background processing of router configuration requests.
 - GenieACS integration through its NBI API.
 - Mock GenieACS integration for development and testing.
+- ISP administrator authentication and role-based access control.
+- ISP administrator dashboard.
+- Customer account management.
+- Router assignment management.
+- Router parameter mapping management.
+- Cross-customer configuration request monitoring and retry.
+- Administrative audit logging.
 
 The system shall provide a customer-facing interface accessible through modern web browsers and shall support installation on compatible devices through the browser's installation mechanism.
+
+The system shall also provide a separate administrator interface, accessible through modern web browsers, for ISP staff to manage customer accounts, router assignments, router parameter mappings, and configuration requests. The administrator interface is not intended for installation as the customer PWA.
 
 ## 1.3 Intended Audience
 
@@ -79,6 +90,7 @@ This document is intended for:
 | UX | User Experience |
 | HTTPS | Hypertext Transfer Protocol Secure |
 | SPA | Single-Page Application |
+| RBAC | Role-Based Access Control |
 
 ---
 
@@ -91,8 +103,9 @@ The system shall be implemented as a Laravel monolithic web application.
 Unlike a traditional mobile application architecture, the frontend and backend shall reside within the same Laravel project.
 
 Laravel shall handle:
-- Rendering customer-facing web pages.
-- Customer authentication.
+- Rendering customer-facing and administrator-facing web pages.
+- Customer and administrator authentication.
+- Role-based authorization.
 - Request validation.
 - Business logic.
 - Database operations.
@@ -100,8 +113,9 @@ Laravel shall handle:
 - GenieACS communication.
 - Background task processing.
 - Configuration request monitoring.
+- Administrative audit logging.
 
-The frontend shall use Blade templates, Tailwind CSS, and Alpine.js.
+The frontend shall use Blade templates, Tailwind CSS, and Alpine.js for both the customer-facing and administrator interfaces.
 
 PWA functionality shall be implemented through a web app manifest and service worker.
 
@@ -109,11 +123,12 @@ PWA functionality shall be implemented through a web app manifest and service wo
 
 ```text
 +---------------------------------------+
-|            Customer Device            |
+|   Customer Device / Admin Device      |
 |                                       |
 | Android / iOS / Desktop               |
 |                                       |
 | Browser or Installed PWA              |
+| (Administrators use a browser only)   |
 +-------------------+-------------------+
                     |
                     | HTTPS
@@ -125,14 +140,16 @@ PWA functionality shall be implemented through a web app manifest and service wo
 | |          Presentation             | |
 | |                                   | |
 | | Blade / Tailwind / Alpine.js      | |
+| | Customer UI / Admin Dashboard     | |
 | | PWA Manifest / Service Worker     | |
 | +-----------------------------------+ |
 |                                       |
 | +-----------------------------------+ |
 | |           Application             | |
 | |                                   | |
-| | Authentication                    | |
+| | Authentication / Authorization    | |
 | | Customer Management               | |
+| | Administration                    | |
 | | Router Management                 | |
 | | Wi-Fi Configuration               | |
 | | Request Monitoring                | |
@@ -193,11 +210,21 @@ The customer shall be able to:
 
 ### 2.2.2 ISP Administrator
 
-The ISP administrator is responsible for managing customer accounts, router assignments, and ISP-specific configurations.
+The ISP administrator is responsible for managing customer accounts, router assignments, router parameter mappings, and ISP-specific configurations.
 
-Administrative functionality may be implemented in the same Laravel project but shall be separated from the customer-facing interface.
+The system shall provide a dedicated administrator dashboard, implemented in the same Laravel project but separated from the customer-facing interface and protected by role-based authorization.
 
-The initial release shall prioritize customer-facing functionality.
+The administrator dashboard shall be part of the initial release and shall allow administrators to:
+
+- View a summary of customers, routers, and configuration requests.
+- Create, view, update, suspend, and reactivate customer accounts.
+- Assign and reassign routers to customers.
+- Create, view, update, enable, and disable router parameter mappings.
+- Monitor configuration requests across all customers.
+- Inspect failed or timed-out requests and retry supported failures.
+- Review an audit log of administrative actions.
+
+Administrators shall not impersonate customers or access customer-only pages on a customer's behalf, and customers shall not be able to access administrator functionality.
 
 ### 2.2.3 System Administrator
 
@@ -237,7 +264,9 @@ The application shall support current versions of major browsers, subject to the
 - The frontend and backend shall be maintained within one Laravel project.
 - The application shall use a responsive design.
 - The application shall support PWA installation.
-- All customer-facing operations shall be processed through Laravel.
+- All customer-facing and administrator operations shall be processed through Laravel.
+- Administrator functionality shall be separated from the customer-facing interface and protected by role-based authorization.
+- Administrative actions that change customer, router, mapping, or request data shall be auditable.
 - The application shall not communicate directly with GenieACS.
 - GenieACS credentials shall never be exposed to the browser.
 - All customer-router authorization shall be enforced server-side.
@@ -255,6 +284,8 @@ The application shall support current versions of major browsers, subject to the
 - Required Wi-Fi parameter mappings can be identified.
 - Customers have internet connectivity when using the application.
 - The application will be hosted on a server accessible through HTTPS.
+- The ISP can identify which staff require administrator access.
+- The ISP has a process for provisioning and revoking administrator accounts.
 
 ---
 
@@ -551,6 +582,89 @@ The system shall inform customers when their router is unavailable or cannot cur
 
 The system shall handle GenieACS communication failures without exposing internal infrastructure information.
 
+## 3.9 ISP Administrator Dashboard
+
+**FR-WEB-058: Administrator Authentication and Role Separation**
+
+The system shall authenticate ISP administrators and shall distinguish administrator accounts from customer accounts using role-based authorization.
+
+Administrators may use the shared login page and shall be redirected to the administrator dashboard based on their role.
+
+Administrator accounts shall be provisioned by the ISP through a secure administrative process.
+
+**FR-WEB-059: Administrator Dashboard Summary**
+
+The administrator dashboard shall display a summary of:
+
+- Total and active customer accounts.
+- Total routers and routers by management status.
+- Configuration requests by status.
+- Recent failed or timed-out requests requiring attention.
+
+**FR-WEB-060: Customer Account Management**
+
+The system shall allow administrators to:
+
+- List and search customer accounts.
+- Create customer accounts.
+- View and update customer account details.
+- Reset a customer's password.
+- Suspend, deactivate, and reactivate customer accounts.
+
+**FR-WEB-061: Customer Account Status Management**
+
+The system shall allow administrators to change a customer's account status.
+
+Changes to account status shall take effect on the customer's next request and shall be recorded in the audit log.
+
+**FR-WEB-062: Router Assignment Management**
+
+The system shall allow administrators to:
+
+- List and search routers.
+- Assign a router to a customer.
+- Reassign a router to a different customer.
+- Update router metadata, including the GenieACS device identifier, serial number, MAC address, manufacturer, model, firmware version, and management status.
+
+**FR-WEB-063: Router Parameter Mapping Management**
+
+The system shall allow administrators to:
+
+- List and search router parameter mappings.
+- Create, update, enable, and disable mappings.
+- Define the SSID and password parameter paths for a manufacturer, model, and optional firmware version.
+
+**FR-WEB-064: Configuration Request Monitoring**
+
+The system shall allow administrators to:
+
+- List configuration requests across all customers.
+- Filter requests by status, customer, router, and date.
+- View request details, including the requested SSID, status, timestamps, attempts, and customer-safe error message.
+- Identify failed or timed-out requests that may require intervention.
+
+**FR-WEB-065: Failed Request Retry**
+
+The system shall allow administrators to retry supported failed configuration requests.
+
+Retries shall respect the existing idempotency, retry-budget, and status-transition rules.
+
+**FR-WEB-066: Administrative Audit Log**
+
+The system shall record administrative actions that change customer, router, mapping, or request data.
+
+Each audit entry shall include the acting administrator, the action performed, the affected record, and the date and time.
+
+**FR-WEB-067: Administrator Access Control**
+
+The system shall prevent customers and unauthenticated users from accessing administrator routes and operations.
+
+Administrator routes shall be protected by server-side role checks in addition to authentication.
+
+**FR-WEB-068: Administrator Error Handling**
+
+The system shall display understandable error messages to administrators and shall not expose GenieACS credentials, internal infrastructure details, or customer Wi-Fi passwords.
+
 ---
 
 # 4. External Interface Requirements
@@ -561,7 +675,7 @@ The system shall provide the following pages:
 
 | Page | Description |
 |---|---|
-| Login | Customer authentication |
+| Login | Customer and administrator authentication |
 | Dashboard | Customer and router overview |
 | Router Details | Assigned router information |
 | Wi-Fi Settings | Current SSID and configuration form |
@@ -572,6 +686,14 @@ The system shall provide the following pages:
 | Installation Guide | PWA installation instructions |
 | Offline Page | Network connectivity warning |
 | Error Page | General application errors |
+| Admin Dashboard | Administrator summary and navigation |
+| Customer Management | List, create, edit, suspend, and reactivate customers |
+| Router Assignment | List, assign, and update routers |
+| Parameter Mappings | Manage router SSID/password parameter mappings |
+| Request Monitoring | Cross-customer request list, details, and retry |
+| Audit Log | Administrative action history |
+
+The administrator pages shall use a separate layout and navigation from the customer-facing pages.
 
 ## 4.2 Frontend Requirements
 
@@ -585,6 +707,8 @@ The frontend shall use:
 - Service Worker for caching and offline handling.
 
 Livewire may be introduced if reactive server-driven components become necessary.
+
+The administrator interface shall use the same Blade, Tailwind CSS, and Alpine.js stack but shall not be included in the customer PWA manifest or service worker scope.
 
 ## 4.3 Browser Compatibility
 
@@ -645,6 +769,7 @@ Suggested fields:
 | email | VARCHAR | Customer email, if available |
 | username | VARCHAR | Login identifier |
 | password | VARCHAR | Hashed authentication password |
+| role | VARCHAR | Account role: `customer` or `admin` |
 | status | VARCHAR | Account status |
 | created_at | TIMESTAMP | Creation date |
 | updated_at | TIMESTAMP | Last update |
@@ -708,6 +833,23 @@ Suggested fields:
 
 The application shall use the appropriate parameter mapping when communicating with GenieACS.
 
+## 5.6 Administrative Audit Logs Table
+
+Suggested fields:
+
+| Field | Type | Description |
+|---|---|---|
+| id | BIGINT | Primary key |
+| admin_user_id | BIGINT | Administrator who performed the action |
+| action | VARCHAR | Action performed |
+| auditable_type | VARCHAR | Affected record type |
+| auditable_id | BIGINT | Affected record identifier |
+| changes | TEXT | JSON-encoded before/after values, excluding secrets |
+| ip_address | VARCHAR | Source IP address, when available |
+| created_at | TIMESTAMP | Action time |
+
+Audit logs shall not contain Wi-Fi passwords, GenieACS credentials, or other secrets.
+
 ---
 
 # 6. Application Architecture and Implementation Requirements
@@ -724,19 +866,34 @@ isp-wifi-management/
 │   │   │   ├── DashboardController.php
 │   │   │   ├── RouterController.php
 │   │   │   ├── WifiController.php
-│   │   │   └── HistoryController.php
+│   │   │   ├── HistoryController.php
+│   │   │   └── Admin/
+│   │   │       ├── DashboardController.php
+│   │   │       ├── CustomerController.php
+│   │   │       ├── RouterController.php
+│   │   │       ├── RouterParameterMappingController.php
+│   │   │       ├── WifiRequestController.php
+│   │   │       └── AuditLogController.php
 │   │   │
 │   │   ├── Requests/
 │   │   │   ├── LoginRequest.php
-│   │   │   └── ChangeWifiRequest.php
+│   │   │   ├── ChangeWifiRequest.php
+│   │   │   └── Admin/
+│   │   │       ├── StoreCustomerRequest.php
+│   │   │       ├── UpdateCustomerRequest.php
+│   │   │       ├── StoreRouterRequest.php
+│   │   │       ├── UpdateRouterRequest.php
+│   │   │       └── RouterParameterMappingRequest.php
 │   │   │
 │   │   └── Middleware/
+│   │       └── EnsureAdmin.php
 │   │
 │   ├── Models/
 │   │   ├── User.php
 │   │   ├── Router.php
 │   │   ├── WifiChangeRequest.php
-│   │   └── RouterParameterMapping.php
+│   │   ├── RouterParameterMapping.php
+│   │   └── AdminAuditLog.php
 │   │
 │   ├── Services/
 │   │   ├── GenieACS/
@@ -779,6 +936,13 @@ isp-wifi-management/
 │   │   ├── router/
 │   │   ├── wifi/
 │   │   ├── history/
+│   │   ├── admin/
+│   │   │   ├── dashboard/
+│   │   │   ├── customers/
+│   │   │   ├── routers/
+│   │   │   ├── mappings/
+│   │   │   ├── requests/
+│   │   │   └── audit-logs/
 │   │   └── components/
 │   │
 │   ├── css/
@@ -841,6 +1005,8 @@ Expected workflow:
 
 The application shall distinguish between task acceptance, task execution, and verified configuration success.
 
+Administrator-initiated retries shall use the same background processing workflow and status rules as customer-initiated requests.
+
 ## 6.4 Task Retry and Idempotency
 
 The application shall implement controlled retry behavior.
@@ -853,6 +1019,7 @@ Requirements:
 - Prevent indefinite retries.
 - Record terminal failures.
 - Check existing task state before retrying operations with uncertain outcomes.
+- Ensure administrator-initiated retries do not bypass idempotency or retry limits.
 
 ---
 
@@ -940,6 +1107,16 @@ Requirements:
 
 **NFR-WEB-035:** Database operations and external API requests shall be managed efficiently.
 
+## 7.7 Administration and Audit
+
+**NFR-WEB-036:** Administrator routes and operations shall require an authenticated user with the administrator role.
+
+**NFR-WEB-037:** Administrative actions that change customer, router, mapping, or request data shall be recorded in an audit log.
+
+**NFR-WEB-038:** The administrator interface shall be separated from the customer-facing interface and shall not be included in the customer PWA manifest or service worker scope.
+
+**NFR-WEB-039:** Administrator sessions and customer sessions shall not be interchangeable; a customer account shall never gain administrator privileges through request manipulation.
+
 ---
 
 # 8. Error Handling Requirements
@@ -963,6 +1140,9 @@ The application shall display understandable error messages to customers while r
 | Task timeout | Mark request as timed out |
 | Internet disconnected | Display offline message |
 | Unexpected server error | Display generic error page |
+| Unauthorized administrator access | Return 403 and log the attempt |
+| Invalid administrative action | Display validation error and preserve data |
+| Administrator retries a non-retryable request | Reject the retry with an explanatory message |
 
 ---
 
@@ -982,6 +1162,9 @@ The application shall test:
 - Task status interpretation.
 - Retry logic.
 - Error handling.
+- Administrator authorization rules.
+- Administrative audit logging.
+- Administrator form validation for customer, router, and mapping data.
 
 ## 9.2 Feature Testing
 
@@ -995,6 +1178,13 @@ The application shall test:
 - Configuration status retrieval.
 - Configuration history.
 - Unauthorized resource access prevention.
+- Administrator login and dashboard access.
+- Customer account management.
+- Router assignment management.
+- Parameter mapping management.
+- Cross-customer request monitoring and retry.
+- Customer access denial for administrator routes.
+- Audit log recording.
 
 ## 9.3 PWA Testing
 
@@ -1072,6 +1262,14 @@ Testing shall include:
 | TC-WEB-020 | Reload installed PWA | Application and session behave correctly |
 | TC-WEB-021 | Inspect browser cache | Sensitive data is not exposed |
 | TC-WEB-022 | GenieACS mock enabled | System works without actual ACS access |
+| TC-WEB-023 | Customer accesses administrator route | Access denied (403) |
+| TC-WEB-024 | Administrator views dashboard summary | Summary displayed |
+| TC-WEB-025 | Administrator creates a customer account | Account created and audited |
+| TC-WEB-026 | Administrator suspends a customer | Customer signed out on next request |
+| TC-WEB-027 | Administrator assigns a router | Router associated with customer |
+| TC-WEB-028 | Administrator registers a parameter mapping | Mapping available for Wi-Fi changes |
+| TC-WEB-029 | Administrator retries a failed request | Retry follows existing status rules |
+| TC-WEB-030 | Administrator action is recorded | Audit entry contains actor, action, and target |
 
 ---
 
@@ -1088,6 +1286,7 @@ The production server shall support:
 - Laravel queue workers.
 - Secure network connectivity to GenieACS.
 - Scheduled task execution.
+- Administrator account provisioning.
 
 ## 10.2 Environment Configuration
 
@@ -1158,6 +1357,15 @@ The application shall implement database backup procedures.
 
 Customer accounts, router assignments, and configuration request history shall be recoverable following system failures.
 
+## 10.7 Administrator Access
+
+Production deployment shall include:
+
+- At least one provisioned administrator account.
+- A documented process for provisioning and revoking administrator access.
+- Verification that administrator routes are inaccessible to customer accounts.
+- Audit log storage and retention.
+
 ---
 
 # 11. External Dependencies and Client Responsibilities
@@ -1210,12 +1418,15 @@ The ISP shall define:
 - Retry policies.
 - Supported Wi-Fi bands.
 - Customer eligibility restrictions.
+- Administrator roles and permissions.
+- Administrator account provisioning and revocation process.
+- Audit log retention requirements.
 
 ---
 
 # 12. Out of Scope
 
-The following functionalities are excluded from the initial release unless separately commissioned:
+The ISP administrator dashboard described in §3.9 is included in the initial release. The following functionalities remain excluded unless separately commissioned:
 
 - Full router administration.
 - Router firmware updates.
@@ -1241,10 +1452,10 @@ Potential future features include:
 - Connected-device monitoring.
 - Push notifications.
 - Customer profile management.
-- ISP administrator dashboard.
+- Advanced administrator reporting and bulk operations.
 - Customer management system integration.
 - Network diagnostics.
-- Detailed configuration audit logs.
+- Detailed configuration change audit exports.
 - Multiple router management.
 
 ---
@@ -1270,6 +1481,12 @@ The application shall be considered acceptable when:
 15. The application works with a mock GenieACS implementation without actual server access.
 16. The application successfully integrates with the client's actual GenieACS infrastructure and supported test routers.
 17. The application provides a responsive interface for supported mobile and desktop browsers.
+18. Administrators can authenticate and access a dedicated administrator dashboard.
+19. Administrators can manage customer accounts, including creating, updating, suspending, and reactivating accounts.
+20. Administrators can assign routers and manage router parameter mappings.
+21. Administrators can monitor configuration requests across customers and retry supported failures.
+22. Administrative actions are recorded in an audit log.
+23. Customers cannot access administrator routes or operations.
 
 ---
 
