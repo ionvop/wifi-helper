@@ -72,6 +72,15 @@ test('service worker caches only static assets', function () {
         ->and($script)->not->toContain('application/json');
 });
 
+test('service worker excludes administrator pages', function () {
+    $script = file_get_contents(public_path('service-worker.js'));
+
+    expect($script)->not->toBeFalse()
+        ->and($script)->toContain("url.pathname === '/admin'")
+        ->and($script)->toContain("url.pathname.startsWith('/admin/')")
+        ->and($script)->toContain('wifi-helper-static-v2');
+});
+
 test('built javascript registers the service worker', function () {
     $manifest = json_decode(file_get_contents(public_path('build/manifest.json')), true, 512, JSON_THROW_ON_ERROR);
     $bundle = file_get_contents(public_path('build/'.$manifest['resources/js/app.js']['file']));
