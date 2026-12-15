@@ -43,6 +43,7 @@ class ChangeWifiRequest extends FormRequest
             'router_id' => ['required', 'integer'],
             'ssid' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9 ._-]+$/'],
             'password' => ['required', 'string', 'min:8', 'max:63', 'regex:/^[\x20-\x7E]+$/'],
+            'password_confirmation' => ['required', 'string', 'same:password'],
             'idempotency_key' => ['required', 'string', 'uuid'],
             'confirmed' => ['required', 'accepted'],
         ];
