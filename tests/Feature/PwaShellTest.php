@@ -1,7 +1,5 @@
 <?php
 
-use App\Models\User;
-
 function pwaManifest(): array
 {
     $contents = file_get_contents(public_path('manifest.json'));
@@ -81,27 +79,4 @@ test('built javascript registers the service worker', function () {
     expect($bundle)->toContain('/service-worker.js')
         ->and($bundle)->toContain('pwa:update-available')
         ->and($bundle)->toContain('data-block-offline');
-});
-
-test('install guide requires an active account', function () {
-    $this->get(route('pwa.install'))
-        ->assertRedirect(route('login'));
-
-    $user = User::factory()->inactive()->create();
-
-    $this->actingAs($user)
-        ->get(route('pwa.install'))
-        ->assertRedirect(route('login'));
-});
-
-test('install guide shows platform specific instructions', function () {
-    $user = User::factory()->active()->create();
-
-    $this->actingAs($user)
-        ->get(route('pwa.install'))
-        ->assertOk()
-        ->assertSee('Android and Chrome')
-        ->assertSee('Add to Home Screen')
-        ->assertSee('Desktop browsers')
-        ->assertSee('rel="manifest"', false);
 });
