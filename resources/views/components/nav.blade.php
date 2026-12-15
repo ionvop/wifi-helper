@@ -9,17 +9,19 @@
     ];
 @endphp
 
-<nav class="flex flex-wrap items-center gap-1" aria-label="{{ __('Main navigation') }}">
-    @foreach ($links as $link)
-        <a
-            href="{{ route($link['route']) }}"
-            @class([
-                'btn btn-ghost btn-sm',
-                'btn-active' => request()->routeIs($link['pattern']),
-            ])
-            @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
-        >
-            {{ $link['label'] }}
-        </a>
-    @endforeach
+<nav class="h-full" aria-label="{{ __('Main navigation') }}">
+    <ul class="menu menu-sm min-h-screen w-64 max-w-[80vw] gap-1 bg-base-100 p-4 lg:menu-md">
+        <li class="menu-title">{{ __('Navigation') }}</li>
+        @foreach ($links as $link)
+            <li>
+                <a
+                    href="{{ route($link['route']) }}"
+                    @class(['menu-active' => request()->routeIs($link['pattern'])])
+                    @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
+                >
+                    {{ $link['label'] }}
+                </a>
+            </li>
+        @endforeach
+    </ul>
 </nav>
