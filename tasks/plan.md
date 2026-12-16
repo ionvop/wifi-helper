@@ -98,14 +98,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add a `job_timeout_seconds` config value that exceeds `http_timeout_seconds` (default 70 vs. 60) and use it for both jobs. Add a `uniqueFor()` method (or `#[UniqueFor]` attribute) to both jobs, configurable via `genieacs.unique_for_seconds` (default 300), so uniqueness does not depend on an unbounded cache lock.
 
 **Acceptance criteria:**
-- [ ] `ApplyWifiConfiguration::$timeout` and `MonitorGenieAcsTask::$timeout` use `genieacs.job_timeout_seconds`, which is greater than `genieacs.http_timeout_seconds` by default.
-- [ ] Both jobs expose a finite uniqueness window (default 300 seconds).
-- [ ] Tests assert the configured timeout relationship and uniqueness window.
+- [x] `ApplyWifiConfiguration::$timeout` and `MonitorGenieAcsTask::$timeout` use `genieacs.job_timeout_seconds`, which is greater than `genieacs.http_timeout_seconds` by default.
+- [x] Both jobs expose a finite uniqueness window (default 300 seconds).
+- [x] Tests assert the configured timeout relationship and uniqueness window.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Jobs`
-- [ ] `vendor/bin/pint --dirty --format agent`
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G`
+- [x] `php artisan test --compact tests/Feature/Jobs`
+- [x] `vendor/bin/pint --dirty --format agent`
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G`
 
 **Dependencies:** None
 
@@ -124,13 +124,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** In `MonitorGenieAcsTask::handle()`, poll the task before applying the deadline check. If the task is `done`/`failed`/`timed_out`, handle that result even at the deadline; only mark `TimedOut` when the task is still pending and the deadline has been reached. This makes the final retry useful instead of always timing out before polling.
 
 **Acceptance criteria:**
-- [ ] A task that reports `done` at the deadline is verified and marked `Successful`.
-- [ ] A pending task at the deadline is marked `TimedOut` without releasing again.
-- [ ] Existing timeout/retry tests still pass.
+- [x] A task that reports `done` at the deadline is verified and marked `Successful`.
+- [x] A pending task at the deadline is marked `TimedOut` without releasing again.
+- [x] Existing timeout/retry tests still pass.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Jobs/MonitorGenieAcsTaskTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Jobs/MonitorGenieAcsTaskTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 1 (same job file)
 
@@ -145,14 +145,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Give both jobs a `requestId` property captured at dispatch time from `X-Request-ID` or a generated UUID. Pass the same ID from `ApplyWifiConfiguration` to `MonitorGenieAcsTask`, use it in all failure logs, and include it in the administrator retry failure log.
 
 **Acceptance criteria:**
-- [ ] Job failure logs contain a non-empty `request_id`.
-- [ ] `ApplyWifiConfiguration` passes its request ID to the monitor job.
-- [ ] Administrator retry failure logs include a `request_id`.
-- [ ] Existing log-redaction tests still pass.
+- [x] Job failure logs contain a non-empty `request_id`.
+- [x] `ApplyWifiConfiguration` passes its request ID to the monitor job.
+- [x] Administrator retry failure logs include a `request_id`.
+- [x] Existing log-redaction tests still pass.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Jobs tests/Feature/Admin/AdminRequestRetryTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Jobs tests/Feature/Admin/AdminRequestRetryTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 1 (same job files)
 
@@ -171,15 +171,15 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Replace the exact `where('username', $identity)` lookup and extra `exists()` query with a case-insensitive username lookup, then a case-insensitive email fallback. Verify the password with `Hash::check()`, preserve the generic failure message and eligibility checks, and log the user in with `Auth::login()`.
 
 **Acceptance criteria:**
-- [ ] A username stored with uppercase characters can authenticate with any case.
-- [ ] An email stored with uppercase characters can authenticate with any case.
-- [ ] Username still takes precedence over another user's email.
-- [ ] Unknown accounts, wrong passwords, and ineligible accounts still return the generic error.
-- [ ] Login throttling still works.
+- [x] A username stored with uppercase characters can authenticate with any case.
+- [x] An email stored with uppercase characters can authenticate with any case.
+- [x] Username still takes precedence over another user's email.
+- [x] Unknown accounts, wrong passwords, and ineligible accounts still return the generic error.
+- [x] Login throttling still works.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Auth/AuthenticationTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Auth/AuthenticationTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -195,13 +195,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Define a `wifi-settings` rate limiter in `AppServiceProvider` (for example, 10 requests per minute per authenticated user + IP) and apply `throttle:wifi-settings` to the Wi-Fi settings submission route.
 
 **Acceptance criteria:**
-- [ ] The submission route uses the named limiter.
-- [ ] Exceeding the limit returns HTTP 429.
-- [ ] Existing validation and business-rule tests still pass.
+- [x] The submission route uses the named limiter.
+- [x] Exceeding the limit returns HTTP 429.
+- [x] Existing validation and business-rule tests still pass.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/WifiSettingsTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/WifiSettingsTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -217,13 +217,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Make `DatabaseSeeder` refuse to run when `app()->isProduction()` and print a warning instead of creating the known `test@example.com` / `password` account. Update the manual's demo-data section.
 
 **Acceptance criteria:**
-- [ ] Running `DatabaseSeeder` in production creates no users, routers, mappings, or requests.
-- [ ] Local/testing seeding behavior is unchanged.
-- [ ] `docs/manual.md` §4.9 documents the production guard.
+- [x] Running `DatabaseSeeder` in production creates no users, routers, mappings, or requests.
+- [x] Local/testing seeding behavior is unchanged.
+- [x] `docs/manual.md` §4.9 documents the production guard.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Database/DemoSeederTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Database/DemoSeederTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -239,13 +239,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Generate `icon-192-maskable.png` and `icon-512-maskable.png` with safe-zone padding (using ImageMagick, which is available), keep the existing icons as `"purpose": "any"`, and add separate `"purpose": "maskable"` manifest entries. Extend the PWA shell test to verify the maskable assets and purposes.
 
 **Acceptance criteria:**
-- [ ] Manifest has separate `any` and `maskable` icon entries.
-- [ ] Maskable PNGs exist with the expected dimensions and safe-zone padding.
-- [ ] `PwaShellTest` covers the new entries.
+- [x] Manifest has separate `any` and `maskable` icon entries.
+- [x] Maskable PNGs exist with the expected dimensions and safe-zone padding.
+- [x] `PwaShellTest` covers the new entries.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/PwaShellTest.php`
-- [ ] `npm run build` (if any asset references change)
+- [x] `php artisan test --compact tests/Feature/PwaShellTest.php`
+- [x] `npm run build` (if any asset references change)
 
 **Dependencies:** None
 
@@ -262,12 +262,12 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Update `"php": "^8.3"` to `"^8.5"` to match `AGENTS.md` and the installed PHP 8.5.13 runtime, and refresh the lock file metadata if needed.
 
 **Acceptance criteria:**
-- [ ] `composer.json` requires PHP `^8.5`.
-- [ ] `composer validate` reports no lock-file mismatch (or the lock file is refreshed with `composer update --lock --no-install`).
+- [x] `composer.json` requires PHP `^8.5`.
+- [x] `composer validate` reports no lock-file mismatch (or the lock file is refreshed with `composer update --lock --no-install`).
 
 **Verification:**
-- [ ] `composer validate --no-check-publish`
-- [ ] `composer update --lock --no-install` (if network access is available)
+- [x] `composer validate --no-check-publish`
+- [x] `composer update --lock --no-install` (if network access is available)
 
 **Dependencies:** None
 
@@ -279,10 +279,10 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 ### Checkpoint: Phase 1
 
-- [ ] All Phase 1 tests pass.
-- [ ] `vendor/bin/pint --dirty --format agent` passes.
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
-- [ ] `npm run build` succeeds after the manifest/icon change.
+- [x] All Phase 1 tests pass.
+- [x] `vendor/bin/pint --dirty --format agent` passes.
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
+- [x] `npm run build` succeeds after the manifest/icon change.
 - [ ] Review with human before proceeding to GenieACS changes.
 
 ### Phase 2: GenieACS NBI alignment
@@ -292,14 +292,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add `getDevices(): array` to `GenieAcsClient`, implement it in `GenieAcsApiClient` (`GET /devices/`), `MockGenieAcsClient`, and `GenieAcsService`, and cover it with unit tests.
 
 **Acceptance criteria:**
-- [ ] The contract exposes a device-list operation.
-- [ ] The API client calls the NBI device-list endpoint.
-- [ ] The mock returns a deterministic device list.
-- [ ] Unit tests cover the new operation.
+- [x] The contract exposes a device-list operation.
+- [x] The API client calls the NBI device-list endpoint.
+- [x] The mock returns a deterministic device list.
+- [x] Unit tests cover the new operation.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Unit/Services/GenieACS`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Unit/Services/GenieACS`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -318,14 +318,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Change `GenieAcsApiClient` to use query-string endpoints for devices and tasks (`/devices/?query=...`, `/tasks/?query=...`), send `setParameterValues` as `[name, value, type]` triples, and verify the retry endpoint against the documented NBI for the installed GenieACS version. Update HTTP-fake tests.
 
 **Acceptance criteria:**
-- [ ] Device and task lookups use the NBI query-string endpoints.
-- [ ] `changeWifiSettings()` sends `parameterValues` triples with `xsd:string` types.
-- [ ] Retry uses the documented NBI endpoint.
-- [ ] HTTP-fake tests assert URLs, query parameters, and payload shape.
+- [x] Device and task lookups use the NBI query-string endpoints.
+- [x] `changeWifiSettings()` sends `parameterValues` triples with `xsd:string` types.
+- [x] Retry uses the documented NBI endpoint.
+- [x] HTTP-fake tests assert URLs, query parameters, and payload shape.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Unit/Services/GenieACS/GenieAcsApiClientTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Unit/Services/GenieACS/GenieAcsApiClientTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 9 (same client/contract)
 
@@ -340,14 +340,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Update `GenieAcsService` to read the serial number from `_deviceId._SerialNumber`, derive online status from `_lastInform` using a configurable threshold (`genieacs.online_threshold_seconds`, default 300), and extract nested parameter values from the device tree (for example `Device.WiFi.SSID.1.SSID._value`). Keep legacy flat-key fallbacks for mock/unit payloads.
 
 **Acceptance criteria:**
-- [ ] Nested device payloads normalize to the existing `deviceId`, `serialNumber`, and `online` shape.
-- [ ] `_lastInform` within the threshold reports online; older or missing reports unknown/offline as documented.
-- [ ] Nested parameter extraction works for TR-098 and TR-181 paths.
-- [ ] Unit tests cover nested payloads, serial extraction, and `_lastInform` thresholds.
+- [x] Nested device payloads normalize to the existing `deviceId`, `serialNumber`, and `online` shape.
+- [x] `_lastInform` within the threshold reports online; older or missing reports unknown/offline as documented.
+- [x] Nested parameter extraction works for TR-098 and TR-181 paths.
+- [x] Unit tests cover nested payloads, serial extraction, and `_lastInform` thresholds.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Unit/Services/GenieACS/GenieAcsServiceTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Unit/Services/GenieACS/GenieAcsServiceTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 10
 
@@ -363,14 +363,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add the SSID parameter path argument to `getWifiSettings()` in the contract, API client, mock client, and service so real NBI reads the mapped parameter instead of a flat `ssid` key. Update unit tests and mock behavior.
 
 **Acceptance criteria:**
-- [ ] `getWifiSettings()` accepts the SSID parameter path.
-- [ ] The API client extracts the value for that path from the device payload.
-- [ ] The mock returns the stored SSID regardless of path.
-- [ ] Unit tests cover the new signature and extraction.
+- [x] `getWifiSettings()` accepts the SSID parameter path.
+- [x] The API client extracts the value for that path from the device payload.
+- [x] The mock returns the stored SSID regardless of path.
+- [x] Unit tests cover the new signature and extraction.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Unit/Services/GenieACS`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Unit/Services/GenieACS`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Tasks 10–11
 
@@ -390,13 +390,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Update `RouterInformationService` and `MonitorGenieAcsTask` to resolve the router's enabled `RouterParameterMapping` via `RouterService` and pass `ssid_parameter` to `getWifiSettings()`. If no mapping exists, return the unavailable message or fail verification safely.
 
 **Acceptance criteria:**
-- [ ] Both callers resolve the mapping and pass the SSID parameter path.
-- [ ] Missing/disabled mappings produce a customer-safe unavailable/failed result.
-- [ ] Feature tests cover the mapping path and missing-mapping case.
+- [x] Both callers resolve the mapping and pass the SSID parameter path.
+- [x] Missing/disabled mappings produce a customer-safe unavailable/failed result.
+- [x] Feature tests cover the mapping path and missing-mapping case.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/Jobs/MonitorGenieAcsTaskTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/Jobs/MonitorGenieAcsTaskTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 12
 
@@ -410,10 +410,10 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 ### Checkpoint: Phase 2
 
-- [ ] GenieACS unit tests pass.
-- [ ] Mock driver feature tests pass.
-- [ ] `vendor/bin/pint --dirty --format agent` passes.
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
+- [x] GenieACS unit tests pass.
+- [x] Mock driver feature tests pass.
+- [x] `vendor/bin/pint --dirty --format agent` passes.
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
 - [ ] Review the NBI endpoint/payload assumptions against the client's GenieACS version before Phase 10 integration.
 
 ### Phase 3: Router information refresh and SRS gaps
@@ -423,16 +423,16 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add a unique `RefreshRouterInformation` job that performs the GenieACS device/settings reads, updates router status, and caches the result. `RouterInformationService::currentWifiSsid()` should return fresh cached data, dispatch the job for stale/missing data, and never call GenieACS during a page render. Only mark a router `Offline` when the device reports offline; a settings-read failure must not change an online status, and unexpected DB errors must not be swallowed by a blanket `catch (Throwable)`.
 
 **Acceptance criteria:**
-- [ ] Dashboard, router details, and Wi-Fi settings pages do not make synchronous NBI calls.
-- [ ] A device lookup failure leaves status `Unknown` (or unchanged), not `Offline`.
-- [ ] A settings-read failure leaves the status determined by the device lookup.
-- [ ] The refresh job is unique per router and updates the cache/status.
-- [ ] Tests cover fresh cache, stale cache, sync-queue refresh, and failure isolation.
+- [x] Dashboard, router details, and Wi-Fi settings pages do not make synchronous NBI calls.
+- [x] A device lookup failure leaves status `Unknown` (or unchanged), not `Offline`.
+- [x] A settings-read failure leaves the status determined by the device lookup.
+- [x] The refresh job is unique per router and updates the cache/status.
+- [x] Tests cover fresh cache, stale cache, sync-queue refresh, and failure isolation.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/RouterTest.php tests/Feature/WifiSettingsTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G`
+- [x] `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/RouterTest.php tests/Feature/WifiSettingsTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G`
 
 **Dependencies:** Tasks 11–13
 
@@ -450,13 +450,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add a MAC address row to `resources/views/components/router-details.blade.php`, using the existing `mac_address` field and an em dash when null. Update feature tests and the manual's router details section.
 
 **Acceptance criteria:**
-- [ ] Router details show the MAC address when present and `—` when absent.
-- [ ] Dashboard and router-details tests assert the MAC address.
-- [ ] `docs/manual.md` §2.3/§2.4 lists the MAC address.
+- [x] Router details show the MAC address when present and `—` when absent.
+- [x] Dashboard and router-details tests assert the MAC address.
+- [x] `docs/manual.md` §2.3/§2.4 lists the MAC address.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/RouterTest.php tests/Feature/DashboardTest.php`
-- [ ] `npm run build`
+- [x] `php artisan test --compact tests/Feature/RouterTest.php tests/Feature/DashboardTest.php`
+- [x] `npm run build`
 
 **Dependencies:** None
 
@@ -473,14 +473,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Update the pending status copy so customers are told the request is waiting for the router to become available. Prefer changing `WifiRequestStatus::customerDescription()` for `Pending` and/or the status details partial, and add a test.
 
 **Acceptance criteria:**
-- [ ] Pending requests display a router-availability explanation.
-- [ ] Processing/success/failure copy is unchanged.
-- [ ] `RequestStatusTest` asserts the new message.
-- [ ] `docs/manual.md` §2.6 reflects the message.
+- [x] Pending requests display a router-availability explanation.
+- [x] Processing/success/failure copy is unchanged.
+- [x] `RequestStatusTest` asserts the new message.
+- [x] `docs/manual.md` §2.6 reflects the message.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/RequestStatusTest.php`
-- [ ] `npm run build`
+- [x] `php artisan test --compact tests/Feature/RequestStatusTest.php`
+- [x] `npm run build`
 
 **Dependencies:** None
 
@@ -497,13 +497,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** The account page is no longer a placeholder; add a feature test proving it shows the customer's name and customer number and does not contain placeholder text. Optionally show email/username if useful, but keep the page read-only. Update `docs/manual.md` §2.8.
 
 **Acceptance criteria:**
-- [ ] A feature test covers the account page content and ownership.
-- [ ] `docs/manual.md` §2.8 describes the actual page.
-- [ ] No placeholder copy remains in the view or manual.
+- [x] A feature test covers the account page content and ownership.
+- [x] `docs/manual.md` §2.8 describes the actual page.
+- [x] No placeholder copy remains in the view or manual.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/AccountTest.php` (new)
-- [ ] `npm run build`
+- [x] `php artisan test --compact tests/Feature/AccountTest.php` (new)
+- [x] `npm run build`
 
 **Dependencies:** None
 
@@ -519,14 +519,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add a migration and model/factory/seeder support for per-mapping restrictions: `ssid_min_length` (default 1), `ssid_max_length` (default 32), `ssid_pattern` (nullable), `password_min_length` (default 8), `password_max_length` (default 63), and `password_pattern` (nullable). Keep `data_model` unchanged because it is actively used by the admin mapping UI.
 
 **Acceptance criteria:**
-- [ ] Migration adds the columns with defaults matching current behavior.
-- [ ] Model fillable/PHPDoc/casts include the new fields.
-- [ ] Factory and seeder provide valid defaults.
-- [ ] Model tests cover the new attributes.
+- [x] Migration adds the columns with defaults matching current behavior.
+- [x] Model fillable/PHPDoc/casts include the new fields.
+- [x] Factory and seeder provide valid defaults.
+- [x] Model tests cover the new attributes.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Models/RouterParameterMappingTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Models/RouterParameterMappingTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -544,14 +544,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add form fields, validation, and audit logging for the new restriction columns in the admin parameter-mapping create/edit flow. Validate min/max ranges and reject invalid regex patterns.
 
 **Acceptance criteria:**
-- [ ] Admin create/edit forms render and save the restriction fields.
-- [ ] Validation rejects out-of-range lengths and invalid regex patterns.
-- [ ] Audit log records changes to the new fields.
-- [ ] Existing mapping tests still pass.
+- [x] Admin create/edit forms render and save the restriction fields.
+- [x] Validation rejects out-of-range lengths and invalid regex patterns.
+- [x] Audit log records changes to the new fields.
+- [x] Existing mapping tests still pass.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/Admin/AdminMappingFormTest.php tests/Feature/Admin/AdminMappingIndexTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/Admin/AdminMappingFormTest.php tests/Feature/Admin/AdminMappingIndexTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Task 18
 
@@ -569,15 +569,15 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Resolve the router's enabled mapping in `ChangeWifiRequest` and apply its SSID/password min/max lengths and optional patterns in addition to the base rules. Add an explicit `min:1` for SSID. Keep the existing ownership, mapping, rate-limit, duplicate, and idempotency checks.
 
 **Acceptance criteria:**
-- [ ] A mapping with a higher SSID minimum rejects shorter SSIDs.
-- [ ] A mapping with a lower SSID maximum rejects longer SSIDs.
-- [ ] Password min/max and optional patterns are enforced.
-- [ ] Default mappings preserve current behavior.
-- [ ] Existing Wi-Fi settings tests still pass.
+- [x] A mapping with a higher SSID minimum rejects shorter SSIDs.
+- [x] A mapping with a lower SSID maximum rejects longer SSIDs.
+- [x] Password min/max and optional patterns are enforced.
+- [x] Default mappings preserve current behavior.
+- [x] Existing Wi-Fi settings tests still pass.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/WifiSettingsTest.php`
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/WifiSettingsTest.php`
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** Tasks 18–19
 
@@ -592,15 +592,15 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add an Artisan command that copies the SQLite database to `storage/app/backups` with a timestamped filename, prunes backups older than a configurable retention (default 7 days), and logs the result. Schedule it daily in `bootstrap/app.php`. Document backup and restore in `docs/manual.md` §4.5.
 
 **Acceptance criteria:**
-- [ ] The command creates a timestamped backup of the configured SQLite database.
-- [ ] Old backups are pruned according to the retention option.
-- [ ] Non-file database connections fail with a clear message instead of corrupting data.
-- [ ] The command is scheduled daily.
-- [ ] A feature test covers backup creation and pruning using a temporary SQLite file.
+- [x] The command creates a timestamped backup of the configured SQLite database.
+- [x] Old backups are pruned according to the retention option.
+- [x] Non-file database connections fail with a clear message instead of corrupting data.
+- [x] The command is scheduled daily.
+- [x] A feature test covers backup creation and pruning using a temporary SQLite file.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/BackupDatabaseTest.php` (new)
-- [ ] `vendor/bin/pint --dirty --format agent`
+- [x] `php artisan test --compact tests/Feature/BackupDatabaseTest.php` (new)
+- [x] `vendor/bin/pint --dirty --format agent`
 
 **Dependencies:** None
 
@@ -617,13 +617,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** Add a concrete manual verification checklist for Chrome Android, Safari iOS, and desktop browsers covering install, standalone mode, service worker registration, offline page, update prompt, responsive layout, and session persistence. Record results in the roadmap acceptance section.
 
 **Acceptance criteria:**
-- [ ] `docs/manual.md` contains the checklist.
-- [ ] `docs/roadmap.md` references the checklist in Phase 12/final acceptance.
-- [ ] The checklist distinguishes automated coverage from manual device checks.
+- [x] `docs/manual.md` contains the checklist.
+- [x] `docs/roadmap.md` references the checklist in Phase 12/final acceptance.
+- [x] The checklist distinguishes automated coverage from manual device checks.
 
 **Verification:**
 - [ ] Manual review of the checklist against SRS §9.3.
-- [ ] No code changes required.
+- [x] No code changes required.
 
 **Dependencies:** None
 
@@ -638,14 +638,14 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 **Description:** `docs/manual.md` and `docs/roadmap.md` reference `/pwa/install` (`pwa.install`), and SRS §4.1 lists an Installation Guide page, but no route exists. Add a simple authenticated page with platform-specific install instructions and link it from the account page or dashboard.
 
 **Acceptance criteria:**
-- [ ] `GET /pwa/install` is available to active customers and redirects guests to login.
-- [ ] The page explains installation on Android, iOS, and desktop.
-- [ ] The route name `pwa.install` exists and is covered by a test.
-- [ ] The manual route map and roadmap Phase 8 are accurate.
+- [x] `GET /pwa/install` is available to active customers and redirects guests to login.
+- [x] The page explains installation on Android, iOS, and desktop.
+- [x] The route name `pwa.install` exists and is covered by a test.
+- [x] The manual route map and roadmap Phase 8 are accurate.
 
 **Verification:**
-- [ ] `php artisan test --compact tests/Feature/PwaInstallGuideTest.php` (new)
-- [ ] `npm run build`
+- [x] `php artisan test --compact tests/Feature/PwaInstallGuideTest.php` (new)
+- [x] `npm run build`
 
 **Dependencies:** None
 
@@ -660,10 +660,10 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 ### Checkpoint: Phase 3
 
-- [ ] All Phase 3 tests pass.
-- [ ] `vendor/bin/pint --dirty --format agent` passes.
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
-- [ ] `npm run build` succeeds.
+- [x] All Phase 3 tests pass.
+- [x] `vendor/bin/pint --dirty --format agent` passes.
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
+- [x] `npm run build` succeeds.
 - [ ] Manual review of the new admin mapping fields and backup command.
 
 ### Phase 4: Documentation reconciliation
@@ -676,13 +676,13 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 - `docs/issues.md`: mark verified-fixed items accurately; correct stale claims (`data_model` still used, `routes/console.php` schedule location, account page not a placeholder, SSID min not a defect); record residual fixes (job timeout, monitor deadline, NBI shapes) as resolved.
 
 **Acceptance criteria:**
-- [ ] No documentation contradicts the code.
-- [ ] Every issue in `docs/issues.md` has an accurate status and a reference to the task that resolved it.
-- [ ] The manual route map matches `php artisan route:list --except-vendor`.
+- [x] No documentation contradicts the code.
+- [x] Every issue in `docs/issues.md` has an accurate status and a reference to the task that resolved it.
+- [x] The manual route map matches `php artisan route:list --except-vendor`.
 
 **Verification:**
-- [ ] `php artisan route:list --except-vendor`
-- [ ] Manual diff review of `docs/roadmap.md`, `docs/manual.md`, and `docs/issues.md`.
+- [x] `php artisan route:list --except-vendor`
+- [x] Manual diff review of `docs/roadmap.md`, `docs/manual.md`, and `docs/issues.md`.
 
 **Dependencies:** Tasks 1–23
 
@@ -695,12 +695,12 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 ### Checkpoint: Complete
 
-- [ ] All acceptance criteria met.
-- [ ] `php artisan test --compact` passes.
-- [ ] `vendor/bin/pint --dirty --format agent` passes.
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
-- [ ] `npm run build` succeeds.
-- [ ] `php artisan route:list --except-vendor` matches the manual route map.
+- [x] All acceptance criteria met.
+- [x] `php artisan test --compact` passes.
+- [x] `vendor/bin/pint --dirty --format agent` passes.
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G` passes.
+- [x] `npm run build` succeeds.
+- [x] `php artisan route:list --except-vendor` matches the manual route map.
 - [ ] Ready for review.
 
 ## Risks and Mitigations
