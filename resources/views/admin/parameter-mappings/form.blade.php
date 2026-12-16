@@ -117,6 +117,104 @@
                     @enderror
                 </fieldset>
 
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">{{ __('SSID minimum length') }}</legend>
+                    <input
+                        type="number"
+                        name="ssid_min_length"
+                        min="1"
+                        max="32"
+                        value="{{ old('ssid_min_length', $mapping?->ssid_min_length ?? 1) }}"
+                        class="input w-full"
+                        required
+                        @error('ssid_min_length') aria-invalid="true" @enderror
+                    >
+                    @error('ssid_min_length')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">{{ __('SSID maximum length') }}</legend>
+                    <input
+                        type="number"
+                        name="ssid_max_length"
+                        min="1"
+                        max="32"
+                        value="{{ old('ssid_max_length', $mapping?->ssid_max_length ?? 32) }}"
+                        class="input w-full"
+                        required
+                        @error('ssid_max_length') aria-invalid="true" @enderror
+                    >
+                    @error('ssid_max_length')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
+                <fieldset class="fieldset sm:col-span-2">
+                    <legend class="fieldset-legend">{{ __('SSID pattern (optional)') }}</legend>
+                    <input
+                        type="text"
+                        name="ssid_pattern"
+                        value="{{ old('ssid_pattern', $mapping?->ssid_pattern) }}"
+                        class="input w-full font-mono text-sm"
+                        placeholder="/^[A-Za-z0-9 ._-]+$/"
+                        @error('ssid_pattern') aria-invalid="true" @enderror
+                    >
+                    @error('ssid_pattern')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">{{ __('Password minimum length') }}</legend>
+                    <input
+                        type="number"
+                        name="password_min_length"
+                        min="1"
+                        max="63"
+                        value="{{ old('password_min_length', $mapping?->password_min_length ?? 8) }}"
+                        class="input w-full"
+                        required
+                        @error('password_min_length') aria-invalid="true" @enderror
+                    >
+                    @error('password_min_length')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
+                <fieldset class="fieldset">
+                    <legend class="fieldset-legend">{{ __('Password maximum length') }}</legend>
+                    <input
+                        type="number"
+                        name="password_max_length"
+                        min="1"
+                        max="63"
+                        value="{{ old('password_max_length', $mapping?->password_max_length ?? 63) }}"
+                        class="input w-full"
+                        required
+                        @error('password_max_length') aria-invalid="true" @enderror
+                    >
+                    @error('password_max_length')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
+                <fieldset class="fieldset sm:col-span-2">
+                    <legend class="fieldset-legend">{{ __('Password pattern (optional)') }}</legend>
+                    <input
+                        type="text"
+                        name="password_pattern"
+                        value="{{ old('password_pattern', $mapping?->password_pattern) }}"
+                        class="input w-full font-mono text-sm"
+                        placeholder="/^[\x20-\x7E]+$/"
+                        @error('password_pattern') aria-invalid="true" @enderror
+                    >
+                    @error('password_pattern')
+                        <p class="text-error text-sm">{{ $message }}</p>
+                    @enderror
+                </fieldset>
+
                 <fieldset class="fieldset sm:col-span-2">
                     <label class="label cursor-pointer justify-start gap-3">
                         <input
