@@ -4,6 +4,7 @@ namespace App\Services\GenieACS;
 
 use App\Exceptions\GenieAcsException;
 use App\Services\GenieACS\Contracts\GenieAcsClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Throwable;
@@ -12,7 +13,33 @@ class GenieAcsService
 {
     private const TASK_STATUSES = ['queued', 'pending', 'done', 'failed', 'timedout', 'timeout'];
 
+    /**
+     * @var array<int, string>
+     */
+    private const FALLBACK_SSID_PATHS = [
+        'Device.WiFi.SSID.1.SSID',
+        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID',
+    ];
+
     public function __construct(private readonly GenieAcsClient $client) {}
+
+    /**
+     * @return array<int, array{deviceId: string, serialNumber: string|null, online: bool|null}>
+     */
+    public function getDevices(): array
+    {
+        $devices = $this->call('getDevices', fn (): array => $this->client->getDevices(), []);
+
+        $normalized = [];
+
+        foreach ($devices as $device) {
+            if (is_array($device)) {
+                $normalized[] = $this->normalizeDevice($device);
+            }
+        }
+
+        return $normalized;
+    }
 
     /**
      * @return array{deviceId: string, serialNumber: string|null, online: bool|null}
@@ -23,27 +50,38 @@ class GenieAcsService
             'device_id' => $deviceId,
         ]);
 
-        $resolvedDeviceId = $this->stringValue($device, ['_id', '_deviceId_']) ?? $deviceId;
-        $serialNumber = $this->stringValue($device, ['serialNumber', 'serial_number']);
-
-        return [
-            'deviceId' => $resolvedDeviceId,
-            'serialNumber' => $serialNumber,
-            'online' => $this->deviceIsOnline($device),
-        ];
+        return $this->normalizeDevice($device, $deviceId);
     }
 
     /**
      * @return array{ssid: string|null}
      */
-    public function getWifiSettings(string $deviceId): array
+    public function getWifiSettings(string $deviceId, ?string $ssidParameter = null): array
     {
-        $settings = $this->call('getWifiSettings', fn (): array => $this->client->getWifiSettings($deviceId), [
-            'device_id' => $deviceId,
-        ]);
+        $settings = $this->call(
+            'getWifiSettings',
+            fn (): array => $this->client->getWifiSettings($deviceId, $ssidParameter),
+            ['device_id' => $deviceId],
+        );
+
+        $ssid = $this->stringValue($settings, ['ssid', 'SSID']);
+
+        if ($ssid === null && $ssidParameter !== null) {
+            $ssid = $this->extractParameter($settings, $ssidParameter);
+        }
+
+        if ($ssid === null) {
+            foreach (self::FALLBACK_SSID_PATHS as $path) {
+                $ssid = $this->extractParameter($settings, $path);
+
+                if ($ssid !== null) {
+                    break;
+                }
+            }
+        }
 
         return [
-            'ssid' => $this->stringValue($settings, ['ssid', 'SSID']),
+            'ssid' => $ssid,
         ];
     }
 
@@ -84,6 +122,23 @@ class GenieAcsService
         ]);
 
         return $this->normalizeTask($task);
+    }
+
+    /**
+     * @param  array<string, mixed>  $device
+     * @return array{deviceId: string, serialNumber: string|null, online: bool|null}
+     */
+    private function normalizeDevice(array $device, ?string $fallbackDeviceId = null): array
+    {
+        $resolvedDeviceId = $this->stringValue($device, ['_id', '_deviceId_']) ?? $fallbackDeviceId ?? '';
+        $serialNumber = $this->stringValue($device, ['serialNumber', 'serial_number'])
+            ?? $this->nestedStringValue($device, ['_deviceId', '_SerialNumber']);
+
+        return [
+            'deviceId' => $resolvedDeviceId,
+            'serialNumber' => $serialNumber,
+            'online' => $this->deviceIsOnline($device),
+        ];
     }
 
     /**
@@ -140,9 +195,91 @@ class GenieAcsService
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  array<int, string>  $path
+     */
+    private function nestedStringValue(array $payload, array $path): ?string
+    {
+        $current = $payload;
+
+        foreach ($path as $segment) {
+            if (! is_array($current) || ! array_key_exists($segment, $current)) {
+                return null;
+            }
+
+            $current = $current[$segment];
+        }
+
+        return is_string($current) && trim($current) !== '' ? $current : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $device
+     */
+    private function extractParameter(array $device, string $path): ?string
+    {
+        if ($path === '') {
+            return null;
+        }
+
+        if (array_key_exists($path, $device)) {
+            return $this->scalarString($device[$path]);
+        }
+
+        $current = $device;
+
+        foreach (explode('.', $path) as $segment) {
+            if (! is_array($current) || ! array_key_exists($segment, $current)) {
+                return null;
+            }
+
+            $current = $current[$segment];
+        }
+
+        return $this->scalarString($current);
+    }
+
+    private function scalarString(mixed $value): ?string
+    {
+        if (is_string($value)) {
+            return trim($value) === '' ? null : $value;
+        }
+
+        if (is_array($value)) {
+            $inner = $value['_value'] ?? null;
+
+            if (is_string($inner)) {
+                return trim($inner) === '' ? null : $inner;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
      */
     private function deviceIsOnline(array $payload): ?bool
     {
+        $lastInform = $payload['_lastInform'] ?? null;
+
+        if (is_string($lastInform) && trim($lastInform) !== '') {
+            try {
+                $informedAt = CarbonImmutable::parse($lastInform);
+                $threshold = (int) config('genieacs.online_threshold_seconds', 300);
+
+                return $informedAt->greaterThanOrEqualTo(now()->subSeconds(max(1, $threshold)));
+            } catch (Throwable) {
+                // Fall through to legacy boolean keys.
+            }
+        }
+
+        if (is_int($lastInform) || is_float($lastInform)) {
+            $threshold = (int) config('genieacs.online_threshold_seconds', 300);
+
+            return CarbonImmutable::createFromTimestamp((int) $lastInform)
+                ->greaterThanOrEqualTo(now()->subSeconds(max(1, $threshold)));
+        }
+
         foreach (['online', 'connected', 'reachable'] as $key) {
             $value = $payload[$key] ?? null;
 
