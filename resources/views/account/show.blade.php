@@ -29,6 +29,11 @@
             <span>{{ __('To change your name, email, or password, contact your internet provider.') }}</span>
         </div>
 
+        <a href="{{ route('pwa.install') }}" class="btn btn-outline gap-2 self-start">
+            <x-icon name="download" class="h-4 w-4" />
+            {{ __('PWA install guide') }}
+        </a>
+
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="btn btn-outline gap-2">
