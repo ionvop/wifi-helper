@@ -32,6 +32,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Job Execution and Uniqueness
+    |--------------------------------------------------------------------------
+    |
+    | The queue job timeout must exceed the HTTP timeout so a job is never
+    | killed while an NBI request is still in flight. Uniqueness is bounded
+    | so a stale cache lock cannot suppress a job indefinitely.
+    |
+    */
+
+    'job_timeout_seconds' => env('GENIEACS_JOB_TIMEOUT_SECONDS', 70),
+    'unique_for_seconds' => env('GENIEACS_UNIQUE_FOR_SECONDS', 300),
+
+    /*
+    |--------------------------------------------------------------------------
     | Task Timing
     |--------------------------------------------------------------------------
     |
@@ -42,6 +56,8 @@ return [
     */
 
     'task_timeout_seconds' => env('GENIEACS_TASK_TIMEOUT_SECONDS', 60),
+    'online_threshold_seconds' => env('GENIEACS_ONLINE_THRESHOLD_SECONDS', 300),
+    'router_info_cache_seconds' => env('GENIEACS_ROUTER_INFO_CACHE_SECONDS', 60),
     'retry_count' => env('GENIEACS_RETRY_COUNT', 3),
     'retry_intervals_seconds' => array_map(
         'intval',
