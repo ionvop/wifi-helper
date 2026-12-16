@@ -15,7 +15,7 @@ This roadmap converts the Software Requirements Specification into an ordered, t
 The roadmap is written against the current repository baseline:
 
 - Laravel 13 application with the blank Livewire starter kit installed.
-- PHP 8.4 runtime per project guidelines; Composer currently allows `^8.3`.
+- PHP 8.5 runtime per project guidelines; Composer requires `^8.5`.
 - Pest 5, Pint, Larastan/PHPStan, Tailwind CSS 4, Vite, Livewire 4, and Blaze are available.
 - SQLite is the configured database; the default `jobs` table already exists for the database queue driver.
 - The default `users` migration exists today; `/` redirects to the authenticated dashboard.
@@ -189,7 +189,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Status:** Complete — implemented and verified on 2026-12-10.
 
-**Completion note:** Verified with `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/RouterTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The dashboard and router page resolve routers through ownership-scoped queries, display mock-client SSID data with customer-safe failure messages, and include navigation to later-phase placeholder pages.
+**Completion note:** Verified with `php artisan test --compact tests/Feature/DashboardTest.php tests/Feature/RouterTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The dashboard and router page resolve routers through ownership-scoped queries, display mock-client SSID data with customer-safe failure messages, and link to the account and PWA install guide pages.
 
 **Steps**
 
@@ -230,7 +230,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Status:** Complete — implemented and verified on 2026-12-10.
 
-**Completion note:** Verified with `php artisan test --compact tests/Feature/WifiSettingsTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The combined settings form validates SSID/password values, requires confirmation, enforces router mapping and duplicate/idempotency checks, creates a pending request, dispatches a request-ID-only job, and redirects with a flash message. The submitted Wi-Fi password is never stored, logged, or returned.
+**Completion note:** Verified with `php artisan test --compact tests/Feature/WifiSettingsTest.php`, `php artisan test --compact`, `php artisan route:list --except-vendor`, `npm run build`, `vendor/bin/pint --dirty --format agent`, and `vendor/bin/phpstan analyse --memory-limit=1G`. The combined settings form validates SSID/password values (including per-router length ranges and optional patterns), requires confirmation, enforces router mapping and duplicate/idempotency checks, creates a pending request, dispatches a request-ID-only job, and redirects with a flash message. The submitted Wi-Fi password is never stored, logged, or returned.
 
 **Steps**
 
@@ -240,7 +240,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - SSID length and allowed characters.
    - Password length and allowed characters.
    - Router-specific restrictions from `RouterParameterMapping` where applicable.
-3. Add a password visibility toggle using a small Livewire component.
+3. Add a password visibility toggle using Alpine.js.
 4. Add a confirmation step warning that connected devices may be disconnected.
 5. Prevent duplicate submissions while an identical request is active:
    - Check for an active request for the same router/customer/SSID.
@@ -282,8 +282,9 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    - `task_timeout_seconds` defaulting to 60
    - `retry_count` defaulting to 3 and `retry_intervals_seconds` defaulting to `[10, 30, 60]`
 2. Define `App\Services\GenieACS\Contracts\GenieAcsClient` with:
+   - `getDevices(): array`
    - `getDevice(string $deviceId): array`
-   - `getWifiSettings(string $deviceId): array`
+   - `getWifiSettings(string $deviceId, ?string $ssidParameter = null): array`
    - `changeWifiSettings(string $deviceId, array $parameters): array`
    - `getTask(string $taskId): array`
    - `retryTask(string $taskId): array`
@@ -338,7 +339,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
    | From | To | Trigger |
    |---|---|---|
    | Pending | Processing | GenieACS accepted task |
-   | Pending/Failed | Failed | Submission failed before task creation |
+   | Pending/Processing | Failed | Submission failed before task creation or the router rejected the change |
    | Processing | Successful | Task executed and SSID verified |
    | Processing | Failed | Task failed or verification failed |
    | Processing | TimedOut | Deadline exceeded |
@@ -372,8 +373,9 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 **Status: Complete**
 
 - `ApplyWifiConfiguration` submits SSID and password through the GenieACS contract, stores the task ID, moves the request to `Processing`, and dispatches `MonitorGenieAcsTask`.
-- `MonitorGenieAcsTask` polls with bounded retries, verifies the applied SSID before `Successful`, and sets `completed_at` only on terminal states.
+- `MonitorGenieAcsTask` polls with bounded retries, verifies the applied SSID before `Successful`, and sets `completed_at` only on terminal states. It polls before applying the deadline check, so a task that completes at the deadline is verified rather than timed out.
 - Password replay uses an encrypted, short-lived database field that is deleted after submission or on terminal status; jobs receive only the request ID.
+- Job failure logs capture a request ID at dispatch time and pass it from the submission job to the monitor job.
 - Cancellation is out of scope for the first release; no customer-facing cancellation endpoint was added in this phase.
 
 ---
@@ -470,11 +472,12 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 **Status: Complete**
 
 - Added `public/manifest.json` with the approved branding, `/dashboard` start URL, `/` scope, standalone display, theme/background colors, and temporary 192×192/512×512 PNG icons under `public/icons/`.
+- Added separate `any` and `maskable` icon entries; the maskable PNGs include safe-zone padding on an opaque background.
 - Added a static-only `public/service-worker.js` that precaches the offline page and icons, runtime-caches only `/build/assets/` and static icon/favicon paths, serves the offline page for failed navigations, and never caches authenticated HTML, JSON, or configuration pages.
 - Registered the service worker from `resources/js/app.js` with update detection, `SKIP_WAITING` activation, and reload-on-update handling; added online/offline and update UI to the shared layout.
-- Added a public offline fallback at `/offline.html`, client-side Wi-Fi submission blocking while offline, and platform-specific install instructions at the existing authenticated `/pwa/install` route.
-- Verified with `php artisan test --compact tests/Feature/PwaShellTest.php`, `php artisan test --compact`, `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --memory-limit=1G`, `php artisan route:list --except-vendor`, and `npm run build`.
-- Manual browser checks remain for Chrome Android, Safari iOS, Chrome desktop, Edge, and Safari macOS; automated tests cover the static assets, routes, registration bundle, icon dimensions, and sensitive-cache exclusions.
+- Added a public offline fallback at `/offline.html`, client-side Wi-Fi submission blocking while offline, and platform-specific install instructions at the authenticated `/pwa/install` route (`pwa.install`), linked from the account page.
+- Verified with `php artisan test --compact tests/Feature/PwaShellTest.php tests/Feature/PwaInstallGuideTest.php`, `php artisan test --compact`, `vendor/bin/pint --dirty --format agent`, `vendor/bin/phpstan analyse --memory-limit=1G`, `php artisan route:list --except-vendor`, and `npm run build`.
+- Manual browser checks remain for Chrome Android, Safari iOS, Chrome desktop, Edge, and Safari macOS; use the checklist in `docs/manual.md` §4.10 and record results here.
 
 ---
 
@@ -510,7 +513,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 
 **Status: Complete**
 
-- Wi-Fi submissions are limited to five accepted requests per customer in a true rolling 60-minute window and enforce a 10-minute per-customer cooldown through `ChangeWifiRequest` validation.
+- Wi-Fi submissions are limited to five accepted requests per customer in a true rolling 60-minute window and enforce a 10-minute per-customer cooldown through `ChangeWifiRequest` validation. The submission route also has a route-level `throttle:wifi-settings` limiter (10 requests per minute per user + IP).
 - Generic 403, 404, 419, and 500 Blade error pages were added; the existing offline page remains the offline state. GenieACS exceptions render generic HTML/JSON responses without exception messages, URLs, credentials, or device internals.
 - Global exception context adds a request ID, and GenieACS job failures log only allow-listed technical context plus exception type and request ID.
 - Production HTTPS forcing, trusted proxy configuration, conservative security headers, and `Cache-Control: no-store` for authenticated responses were added. Secure cookie settings were verified.
@@ -549,13 +552,17 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 - Real GenieACS integration passes with the client's test router.
 - Mock mode remains fully functional for development and CI.
 
+**Status:** Client-side NBI alignment is complete (Tasks 9–13): query-string device/task endpoints, `[name, value, type]` parameter triples, nested payload normalization, `_lastInform` online detection, and the mapped SSID parameter path. Real-ACS verification remains pending the client's GenieACS version, NBI credentials, and a physical test router.
+
 ---
 
 ### Phase 11 — ISP Administrator Dashboard
 
 **Goal:** Give ISP staff a secure, separate interface for managing customers, routers, parameter mappings, and configuration requests.
 
-**Status:** Planned — scope added on 2026-12-15.
+**Status:** Complete — implemented and verified on 2026-12-16.
+
+**Completion note:** The role-protected `/admin` area now includes the dashboard summary, customer and router management, parameter-mapping management (including per-router validation restrictions), cross-customer request monitoring and retry, and an append-only audit log. Authorization, CRUD, retry, audit, and secret-exposure tests pass; customers receive 403 on every administrator route.
 
 **Steps**
 
@@ -618,9 +625,9 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
 2. Run migrations and seed required router parameter mappings.
 3. Provision at least one administrator account and document the provisioning/revocation process.
 4. Verify administrator routes are inaccessible to customer accounts.
-5. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=60`; use a process supervisor in production.
+5. Start and monitor queue workers with `php artisan queue:work --tries=4 --timeout=70`; use a process supervisor in production.
 6. Configure the Laravel scheduler cron entry so the stale `Pending` request sweeper runs every minute.
-7. Configure backups for the SQLite database and uploaded assets.
+7. Configure backups for the SQLite database and uploaded assets. The scheduled `php artisan db:backup` command copies the database to `storage/app/backups` and prunes backups older than `BACKUP_RETENTION_DAYS` (default 7).
 8. Configure HTTPS, domain, and PWA asset serving.
 9. Configure failed-job monitoring and log rotation.
 10. Run the full verification suite:
@@ -628,7 +635,7 @@ The proposal specifies Blade, Tailwind CSS, and Alpine.js. Phase 0 confirms a Bl
     - `vendor/bin/pint --dirty --format agent`
     - `vendor/bin/phpstan analyse --memory-limit=1G`
     - `npm run build`
-11. Execute the final acceptance checklist in section 6.
+11. Execute the final acceptance checklist in section 6, including the manual PWA device-testing checklist in `docs/manual.md` §4.10.
 12. Obtain client sign-off against SRS section 14.
 
 **Exit criteria**
@@ -684,6 +691,8 @@ Feature tests inherit `RefreshDatabase` centrally from `tests/Pest.php`; do not 
 | 21 | Administrators monitor and retry configuration requests | Phase 11 |
 | 22 | Administrative actions are audited | Phase 11 |
 | 23 | Customers cannot access administrator functionality | Phase 11 |
+
+Manual PWA device checks are recorded using the checklist in `docs/manual.md` §4.10. Automated tests cover the static assets, routes, registration bundle, icon dimensions, and sensitive-cache exclusions; the checklist covers real-device install, standalone mode, offline behavior, update prompts, responsive layout, and session persistence.
 
 ---
 
