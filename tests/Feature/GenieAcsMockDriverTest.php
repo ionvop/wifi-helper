@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Router;
+use App\Models\RouterParameterMapping;
 use App\Models\User;
 use App\Services\GenieACS\Contracts\GenieAcsClient;
 use App\Services\GenieACS\GenieAcsApiClient;
@@ -15,11 +16,12 @@ test('the mock driver resolves and serves the dashboard without real nbi access'
     expect(app(GenieAcsClient::class))->toBeInstanceOf(MockGenieAcsClient::class);
 
     $user = User::factory()->active()->create();
-    Router::factory()->for($user)->online()->create([
+    $router = Router::factory()->for($user)->online()->create([
         'manufacturer' => 'DemoRouter',
         'model' => 'DR-1000',
         'serial_number' => 'DEMO-SERIAL-0001',
     ]);
+    RouterParameterMapping::factory()->forDevice($router)->create();
 
     $response = $this->actingAs($user)->get(route('dashboard'));
 
