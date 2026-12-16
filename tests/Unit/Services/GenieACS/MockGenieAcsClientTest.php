@@ -14,6 +14,23 @@ test('returns a found device', function () {
     ]);
 });
 
+test('returns a deterministic device list', function () {
+    $client = new MockGenieAcsClient;
+
+    expect($client->getDevices())->toBe([[
+        '_id' => 'mock-device-0001',
+        '_deviceId_' => 'mock-device-0001',
+        'serialNumber' => 'DEMO-SERIAL-0001',
+        'online' => true,
+    ]]);
+});
+
+test('returns an empty device list when the device is missing', function () {
+    $client = (new MockGenieAcsClient)->withMissingDevice();
+
+    expect($client->getDevices())->toBe([]);
+});
+
 test('throws when the device is missing', function () {
     $client = (new MockGenieAcsClient)->withMissingDevice();
 
@@ -28,6 +45,12 @@ test('retrieves wifi parameters successfully', function () {
         'passwordParameter' => 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.KeyPassphrase',
         'password' => '',
     ]);
+});
+
+test('returns the stored ssid regardless of the parameter path', function () {
+    $client = new MockGenieAcsClient;
+
+    expect($client->getWifiSettings('device-1', 'Device.WiFi.SSID.1.SSID')['ssid'])->toBe('Demo-WiFi');
 });
 
 test('throws when wifi parameter retrieval fails', function () {
