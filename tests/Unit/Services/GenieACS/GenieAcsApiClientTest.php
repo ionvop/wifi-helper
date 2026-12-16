@@ -19,33 +19,75 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
+function apiClientQuery(Request $request): array
+{
+    parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+    return $query;
+}
+
+test('retrieves the device list', function () {
+    Http::fake([
+        'acs.example.com:7557/devices/' => Http::response([
+            ['_id' => 'device-1', '_deviceId' => ['_SerialNumber' => 'SERIAL-1']],
+            ['_id' => 'device-2', '_deviceId' => ['_SerialNumber' => 'SERIAL-2']],
+        ]),
+    ]);
+
+    $result = (new GenieAcsApiClient)->getDevices();
+
+    expect($result)->toHaveCount(2)
+        ->and($result[0]['_id'])->toBe('device-1');
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
+        && $request->url() === 'https://acs.example.com:7557/devices/');
+});
+
 test('retrieves a device with basic authentication and configured timeouts', function () {
     Http::fake([
-        'acs.example.com:7557/devices/device-1' => Http::response(['_id' => 'device-1']),
+        'acs.example.com:7557/devices/*' => Http::response([
+            ['_id' => 'device-1', '_deviceId' => ['_SerialNumber' => 'SERIAL-1']],
+        ]),
     ]);
 
     $result = (new GenieAcsApiClient)->getDevice('device-1');
 
-    expect($result)->toBe(['_id' => 'device-1']);
+    expect($result['_id'])->toBe('device-1');
     Http::assertSent(function (Request $request) {
-        return $request->url() === 'https://acs.example.com:7557/devices/device-1'
+        $query = apiClientQuery($request);
+
+        return str_starts_with($request->url(), 'https://acs.example.com:7557/devices/?')
+            && json_decode($query['query'] ?? '{}', true) === ['_id' => 'device-1']
             && $request->hasHeader('Authorization', 'Basic '.base64_encode('nbi-user:secret-password'))
             && $request->hasHeader('Accept', 'application/json');
     });
 });
 
-test('retrieves wifi parameters', function () {
+test('retrieves wifi parameters from the nested device tree', function () {
     Http::fake([
-        'acs.example.com:7557/devices/device-1/parameters' => Http::response(['ssid' => 'Home-WiFi']),
+        'acs.example.com:7557/devices/*' => Http::response([
+            [
+                '_id' => 'device-1',
+                'Device' => [
+                    'WiFi' => [
+                        'SSID' => [
+                            '1' => [
+                                'SSID' => ['_value' => 'Home-WiFi', '_type' => 'xsd:string'],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]),
     ]);
 
-    expect((new GenieAcsApiClient)->getWifiSettings('device-1'))->toBe(['ssid' => 'Home-WiFi']);
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://acs.example.com:7557/devices/device-1/parameters');
+    expect((new GenieAcsApiClient)->getWifiSettings('device-1', 'Device.WiFi.SSID.1.SSID'))
+        ->toBe(['ssid' => 'Home-WiFi']);
+    Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://acs.example.com:7557/devices/?'));
 });
 
-test('submits a wifi change task', function () {
+test('submits a wifi change task with parameter value triples', function () {
     Http::fake([
-        'acs.example.com:7557/tasks' => Http::response(['_id' => 'task-1', 'status' => 'queued']),
+        'acs.example.com:7557/tasks/' => Http::response(['_id' => 'task-1', 'status' => 'queued']),
     ]);
 
     $result = (new GenieAcsApiClient)->changeWifiSettings('device-1', [
@@ -58,21 +100,28 @@ test('submits a wifi change task', function () {
     expect($result['_id'])->toBe('task-1');
     Http::assertSent(function (Request $request) {
         return $request->method() === 'POST'
-            && $request->url() === 'https://acs.example.com:7557/tasks'
+            && $request->url() === 'https://acs.example.com:7557/tasks/'
             && $request['device'] === 'device-1'
             && $request['name'] === 'setParameterValues'
-            && $request['parameterValues'][0] === ['name' => 'Device.WiFi.SSID.1.SSID', 'value' => 'New-WiFi']
-            && $request['parameterValues'][1] === ['name' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase', 'value' => 'SecretPassword123!'];
+            && $request['parameterValues'][0] === ['Device.WiFi.SSID.1.SSID', 'New-WiFi', 'xsd:string']
+            && $request['parameterValues'][1] === ['Device.WiFi.AccessPoint.1.Security.KeyPassphrase', 'SecretPassword123!', 'xsd:string'];
     });
 });
 
-test('retrieves a task', function () {
+test('retrieves a task through the query endpoint', function () {
     Http::fake([
-        'acs.example.com:7557/tasks/task-1' => Http::response(['_id' => 'task-1', 'status' => 'done']),
+        'acs.example.com:7557/tasks/*' => Http::response([
+            ['_id' => 'task-1', 'status' => 'done'],
+        ]),
     ]);
 
     expect((new GenieAcsApiClient)->getTask('task-1')['status'])->toBe('done');
-    Http::assertSent(fn (Request $request) => $request->url() === 'https://acs.example.com:7557/tasks/task-1');
+    Http::assertSent(function (Request $request) {
+        $query = apiClientQuery($request);
+
+        return str_starts_with($request->url(), 'https://acs.example.com:7557/tasks/?')
+            && json_decode($query['query'] ?? '{}', true) === ['_id' => 'task-1'];
+    });
 });
 
 test('retries a task', function () {
@@ -81,7 +130,7 @@ test('retries a task', function () {
     ]);
 
     expect((new GenieAcsApiClient)->retryTask('task-1')['status'])->toBe('queued');
-    Http::assertSent(fn (Request $request) => $request->method() === 'POST'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
         && $request->url() === 'https://acs.example.com:7557/tasks/task-1/retry');
 });
 
