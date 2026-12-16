@@ -38,6 +38,27 @@ test('manifest icons are reachable and have valid dimensions', function (string 
 })->with([
     '/icons/icon-192.png' => ['/icons/icon-192.png', 192],
     '/icons/icon-512.png' => ['/icons/icon-512.png', 512],
+    '/icons/icon-192-maskable.png' => ['/icons/icon-192-maskable.png', 192],
+    '/icons/icon-512-maskable.png' => ['/icons/icon-512-maskable.png', 512],
+]);
+
+test('manifest separates any and maskable icon purposes', function () {
+    $icons = collect(pwaManifest()['icons']);
+
+    expect($icons->where('purpose', 'any')->pluck('src')->all())
+        ->toContain('/icons/icon-192.png', '/icons/icon-512.png')
+        ->and($icons->where('purpose', 'maskable')->pluck('src')->all())
+        ->toContain('/icons/icon-192-maskable.png', '/icons/icon-512-maskable.png');
+});
+
+test('maskable icons have an opaque background for safe-zone padding', function (string $path) {
+    $contents = file_get_contents(public_path(ltrim($path, '/')));
+
+    expect($contents)->not->toBeFalse()
+        ->and(ord($contents[25]))->toBe(2);
+})->with([
+    '/icons/icon-192-maskable.png',
+    '/icons/icon-512-maskable.png',
 ]);
 
 test('service worker is present at the root scope', function () {
