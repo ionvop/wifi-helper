@@ -58,6 +58,8 @@ return [
 
     'trusted_proxies' => env('TRUSTED_PROXIES'),
 
+    'backup_retention_days' => env('BACKUP_RETENTION_DAYS', 7),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone
