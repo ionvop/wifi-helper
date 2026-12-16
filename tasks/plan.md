@@ -82,6 +82,7 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 - **Treat `docs/issues.md` as an audit input, not ground truth.** Update it with verified statuses after the fixes so future audits do not re-open stale claims.
 - **Keep the existing stack and patterns.** Pest feature/unit tests, Form Requests, service classes, queued jobs, Blade + Tailwind + Alpine, Laravel 13 attributes (`#[Fillable]`, `#[Hidden]`, `#[Scope]`), and the existing mock/API GenieACS contract. No new dependencies.
+- **The mock driver remains the default.** Development, CI, and every task in this plan run with `GENIEACS_DRIVER=mock`; no real GenieACS connection details are required. Tasks 9–13 align the API client and are verified with HTTP fakes and unit tests. Real-ACS verification remains Phase 10 and is blocked on the client's GenieACS version, NBI URL/credentials, and a physical test router.
 - **GenieACS NBI alignment is isolated behind the existing contract.** Add `getDevices()`, use query-string endpoints for devices/tasks, send `parameterValues` triples, normalize nested parameter trees, and derive online status from `_lastInform`. Keep the mock driver fully functional.
 - **Page renders must not call GenieACS.** `RouterInformationService` will read a short-lived cache and dispatch a unique `RefreshRouterInformation` job; the job performs the NBI calls and updates router status. This addresses both NFR-WEB-001 and the "write during GET" concern.
 - **Router-specific validation lives on `RouterParameterMapping`.** Add min/max/pattern columns with defaults matching current behavior (SSID 1–32, password 8–63), expose them in the admin mapping form, and apply them in `ChangeWifiRequest`.
@@ -715,6 +716,7 @@ Verified fixed: unused `WifiController::store()` assignment, unused eager loads,
 
 ## Open Questions
 
+- Real GenieACS connection details and a physical test router are not available yet. Should the NBI endpoint/payload assumptions be confirmed against the client's installed GenieACS version before or during Phase 10?
 - Should the per-router SSID minimum default to 1 (current behavior) or a stricter value such as 3? The plan assumes 1 to preserve existing behavior and IEEE 802.11 compatibility.
 - Should the account page also display email and username, or remain limited to name and customer number? The plan treats this as optional.
 - For the backup command, is SQLite-only support sufficient for the target deployment, or is a MySQL/PostgreSQL dump path required?
