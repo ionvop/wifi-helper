@@ -17,6 +17,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('Demo data seeding is disabled in production.');
+
+            return;
+        }
+
         $user = User::factory()->active()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
