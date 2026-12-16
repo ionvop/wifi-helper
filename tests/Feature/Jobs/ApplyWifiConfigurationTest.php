@@ -104,6 +104,8 @@ test('transient submission failure preserves replay material and is retryable', 
         ->once()
         ->with('Wi-Fi configuration submission failed', Mockery::on(function (array $context) {
             return $context['wifi_change_request_id'] > 0
+                && is_string($context['request_id'])
+                && $context['request_id'] !== ''
                 && ! in_array('NeverEchoThisPassword123!', $context, true);
         }));
 });
@@ -127,6 +129,8 @@ test('failure logs exclude credentials from exception messages', function () {
 
             return $context['wifi_change_request_id'] === $request->id
                 && $context['exception_type'] === GenieAcsException::class
+                && is_string($context['request_id'])
+                && $context['request_id'] !== ''
                 && ! str_contains($serialized, 'NeverEchoThisPassword123!')
                 && ! str_contains($serialized, 'https://acs.internal')
                 && ! str_contains($serialized, 'serial-123');
@@ -136,11 +140,33 @@ test('failure logs exclude credentials from exception messages', function () {
 test('job retry settings come from configuration', function () {
     config()->set('genieacs.retry_count', 2);
     config()->set('genieacs.retry_intervals_seconds', [5, 15, 30]);
-    config()->set('genieacs.task_timeout_seconds', 45);
+    config()->set('genieacs.job_timeout_seconds', 45);
+    config()->set('genieacs.unique_for_seconds', 120);
 
     $job = new ApplyWifiConfiguration(1);
 
     expect($job->tries)->toBe(3)
         ->and($job->backoff)->toBe([5, 15, 30])
-        ->and($job->timeout)->toBe(45);
+        ->and($job->timeout)->toBe(45)
+        ->and($job->uniqueFor())->toBe(120);
+});
+
+test('the default job timeout exceeds the http timeout', function () {
+    expect(config('genieacs.job_timeout_seconds'))->toBeGreaterThan(config('genieacs.http_timeout_seconds'));
+});
+
+test('the apply job passes its request id to the monitor job', function () {
+    $request = applyJobRequest();
+    $client = (new MockGenieAcsClient)->withTaskStatus('queued');
+    $this->app->instance(GenieAcsClient::class, $client);
+    Bus::fake([MonitorGenieAcsTask::class]);
+
+    (new ApplyWifiConfiguration($request->id, 'req-apply-123'))->handle(
+        app(GenieAcsService::class),
+        app(RouterService::class),
+        app(WifiConfigurationService::class),
+        app(WifiPasswordReplayService::class),
+    );
+
+    Bus::assertDispatched(MonitorGenieAcsTask::class, fn (MonitorGenieAcsTask $job): bool => $job->requestId === 'req-apply-123');
 });
