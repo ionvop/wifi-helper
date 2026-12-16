@@ -44,6 +44,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($key.'|'.$request->ip());
         });
 
+        RateLimiter::for('wifi-settings', function (Request $request): Limit {
+            $userId = $request->user()?->getAuthIdentifier() ?? 'guest';
+
+            return Limit::perMinute(10)->by($userId.'|'.$request->ip());
+        });
+
         if (app()->isProduction() && config('app.force_https')) {
             URL::forceHttps();
         }
