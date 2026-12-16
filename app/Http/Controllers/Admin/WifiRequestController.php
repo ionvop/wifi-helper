@@ -17,6 +17,7 @@ use App\Services\WifiConfigurationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class WifiRequestController extends Controller
 {
@@ -112,12 +113,14 @@ class WifiRequestController extends Controller
         }
 
         $taskId = (string) $wifiRequest->genieacs_task_id;
+        $requestId = $request->headers->get('X-Request-ID') ?: (string) Str::uuid();
 
         try {
             $genieAcs->retryTask($taskId);
         } catch (GenieAcsException $exception) {
             $failureLogger->log('Administrator Wi-Fi request retry failed', $exception, [
                 'wifi_change_request_id' => $wifiRequest->id,
+                'request_id' => $requestId,
             ]);
 
             $auditLogger->record($admin, 'wifi_request.retry_failed', $wifiRequest, [
@@ -153,7 +156,7 @@ class WifiRequestController extends Controller
             ],
         ]);
 
-        MonitorGenieAcsTask::dispatch($wifiRequest->id);
+        MonitorGenieAcsTask::dispatch($wifiRequest->id, $requestId);
 
         return redirect()
             ->route('admin.requests.show', $wifiRequest)
