@@ -13,14 +13,6 @@ class GenieAcsService
 {
     private const TASK_STATUSES = ['queued', 'pending', 'done', 'failed', 'timedout', 'timeout'];
 
-    /**
-     * @var array<int, string>
-     */
-    private const FALLBACK_SSID_PATHS = [
-        'Device.WiFi.SSID.1.SSID',
-        'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID',
-    ];
-
     public function __construct(private readonly GenieAcsClient $client) {}
 
     /**
@@ -68,16 +60,6 @@ class GenieAcsService
 
         if ($ssid === null && $ssidParameter !== null) {
             $ssid = $this->extractParameter($settings, $ssidParameter);
-        }
-
-        if ($ssid === null) {
-            foreach (self::FALLBACK_SSID_PATHS as $path) {
-                $ssid = $this->extractParameter($settings, $path);
-
-                if ($ssid !== null) {
-                    break;
-                }
-            }
         }
 
         return [
