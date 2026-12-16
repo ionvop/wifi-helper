@@ -46,6 +46,25 @@ class MockGenieAcsClient implements GenieAcsClient
     private string $appliedPassword = '';
 
     /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getDevices(): array
+    {
+        $this->assertConnected('getDevices');
+
+        if (! $this->deviceFound) {
+            return [];
+        }
+
+        return [[
+            '_id' => $this->deviceId,
+            '_deviceId_' => $this->deviceId,
+            'serialNumber' => 'DEMO-SERIAL-0001',
+            'online' => $this->routerOnline,
+        ]];
+    }
+
+    /**
      * @return array{_id: string, _deviceId_: string, serialNumber: string, online: bool}
      */
     public function getDevice(string $deviceId): array
@@ -71,7 +90,7 @@ class MockGenieAcsClient implements GenieAcsClient
     /**
      * @return array{ssid: string, passwordParameter: string, password: string}
      */
-    public function getWifiSettings(string $deviceId): array
+    public function getWifiSettings(string $deviceId, ?string $ssidParameter = null): array
     {
         $this->assertConnected('getWifiSettings');
 
