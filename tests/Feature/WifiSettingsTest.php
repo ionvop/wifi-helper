@@ -44,6 +44,15 @@ function wifiSettingsUserWithRouter(): array
     return [$user, $router];
 }
 
+function wifiSettingsUserWithMapping(array $restrictions): array
+{
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    RouterParameterMapping::factory()->forDevice($router)->create($restrictions);
+
+    return [$user, $router];
+}
+
 test('settings page renders the combined form for an active customer', function () {
     [$user, $router] = wifiSettingsUserWithRouter();
 
@@ -424,4 +433,71 @@ test('built frontend assets do not contain submitted wifi passwords', function (
     $bundle = file_get_contents(public_path('build/'.$manifest['resources/js/app.js']['file']));
 
     expect($bundle)->not->toContain($password);
+});
+
+test('a mapping with a higher ssid minimum rejects shorter ssids', function () {
+    [$user, $router] = wifiSettingsUserWithMapping(['ssid_min_length' => 5]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, ['ssid' => 'Four']))
+        ->assertSessionHasErrors(['ssid']);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('a mapping with a lower ssid maximum rejects longer ssids', function () {
+    [$user, $router] = wifiSettingsUserWithMapping(['ssid_max_length' => 8]);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, ['ssid' => 'TooLongSSID']))
+        ->assertSessionHasErrors(['ssid']);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+});
+
+test('a mapping enforces password length and optional patterns', function (array $restrictions, array $overrides, string $field) {
+    [$user, $router] = wifiSettingsUserWithMapping($restrictions);
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, $overrides))
+        ->assertSessionHasErrors([$field]);
+
+    expect(WifiChangeRequest::count())->toBe(0);
+    Bus::assertNotDispatched(ApplyWifiConfiguration::class);
+})->with([
+    'password min' => [['password_min_length' => 12], ['password' => 'ShortPass1!'], 'password'],
+    'password max' => [['password_max_length' => 10], ['password' => 'LongPassword123!'], 'password'],
+    'ssid pattern' => [['ssid_pattern' => '/^[A-Z]+$/'], ['ssid' => 'lowercase'], 'ssid'],
+    'password pattern' => [['password_pattern' => '/^[A-Za-z]+$/'], ['password' => 'Password123!'], 'password'],
+]);
+
+test('default mappings accept a one character ssid and eight character password', function () {
+    [$user, $router] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+
+    $this->actingAs($user)
+        ->post(route('wifi.settings.store'), wifiSettingsPayload($router, [
+            'ssid' => 'A',
+            'password' => '12345678',
+        ]))
+        ->assertRedirect(route('wifi.requests.status'));
+
+    Bus::assertDispatched(ApplyWifiConfiguration::class);
+});
+
+test('wifi settings submission is rate limited at the route level', function () {
+    [$user] = wifiSettingsUserWithRouter();
+    Bus::fake([ApplyWifiConfiguration::class]);
+    $this->actingAs($user);
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $this->post(route('wifi.settings.store'), [])->assertSessionHasErrors();
+    }
+
+    $this->post(route('wifi.settings.store'), [])->assertStatus(429);
 });
