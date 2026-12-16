@@ -7,6 +7,8 @@ const STATIC_ASSETS = [
     '/apple-touch-icon.png',
     '/icons/icon-192.png',
     '/icons/icon-512.png',
+    '/icons/icon-192-maskable.png',
+    '/icons/icon-512-maskable.png',
 ];
 
 const STATIC_ASSET_PATTERN = /^\/(build\/assets\/|icons\/|favicon\.|apple-touch-icon\.png$)/;
