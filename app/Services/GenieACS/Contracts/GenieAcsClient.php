@@ -21,7 +21,7 @@ interface GenieAcsClient
 
     /**
      * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
-     * @return array{_id: string, device: string, status: string}
+     * @return array<string, mixed>
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array;
 
