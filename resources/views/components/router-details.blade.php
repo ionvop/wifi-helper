@@ -22,6 +22,10 @@
         <dd class="mt-1 font-medium">{{ $router->serial_number ?? '—' }}</dd>
     </div>
     <div>
+        <dt class="text-base-content/60">{{ __('MAC address') }}</dt>
+        <dd class="mt-1 font-medium">{{ $router->mac_address ?? '—' }}</dd>
+    </div>
+    <div>
         <dt class="text-base-content/60">{{ __('Firmware version') }}</dt>
         <dd class="mt-1 font-medium">{{ $router->firmware_version ?? '—' }}</dd>
     </div>
