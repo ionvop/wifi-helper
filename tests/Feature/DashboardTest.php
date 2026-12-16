@@ -2,11 +2,16 @@
 
 use App\Enums\RouterStatus;
 use App\Enums\WifiRequestStatus;
+use App\Jobs\RefreshRouterInformation;
 use App\Models\Router;
+use App\Models\RouterParameterMapping;
 use App\Models\User;
 use App\Models\WifiChangeRequest;
 use App\Services\GenieACS\Contracts\GenieAcsClient;
+use App\Services\RouterInformationService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 
 test('dashboard shows only the authenticated customer data', function () {
     $user = User::factory()->active()->create([
@@ -22,6 +27,7 @@ test('dashboard shows only the authenticated customer data', function () {
         'manufacturer' => 'OwnedBrand',
         'model' => 'OwnedModel',
         'serial_number' => 'OWNED-SERIAL-001',
+        'mac_address' => 'AA:BB:CC:DD:EE:01',
         'firmware_version' => '9.9.9',
     ]);
     $otherRouter = Router::factory()->for($otherUser)->create([
@@ -44,6 +50,7 @@ test('dashboard shows only the authenticated customer data', function () {
         ->assertSee('OwnedBrand')
         ->assertSee('OwnedModel')
         ->assertSee('OWNED-SERIAL-001')
+        ->assertSee('AA:BB:CC:DD:EE:01')
         ->assertSee('9.9.9')
         ->assertSee('Owned-WiFi')
         ->assertDontSee('Other Customer')
@@ -61,12 +68,13 @@ test('dashboard shows only the authenticated customer data', function () {
 
 test('dashboard shows the assigned router and ssid from the mock client', function () {
     $user = User::factory()->active()->create();
-    Router::factory()->for($user)->online()->create([
+    $router = Router::factory()->for($user)->online()->create([
         'manufacturer' => 'DemoRouter',
         'model' => 'DR-1000',
         'serial_number' => 'DEMO-SERIAL-0001',
         'firmware_version' => '1.0.0',
     ]);
+    RouterParameterMapping::factory()->forDevice($router)->create();
 
     $this->actingAs($user)
         ->get(route('dashboard'))
@@ -103,6 +111,12 @@ test('dashboard query count remains stable with multiple routers and requests', 
         WifiChangeRequest::factory()->recycle($user, $router)->pending()->create();
     }
 
+    Cache::put(RouterInformationService::cacheKey($router->id), [
+        'ssid' => 'Demo-WiFi',
+        'unavailableMessage' => null,
+        'fetched_at' => now()->getTimestamp(),
+    ], 600);
+
     DB::flushQueryLog();
     DB::enableQueryLog();
 
@@ -134,7 +148,92 @@ test('dashboard hides ssid retrieval failures behind a customer safe message', f
         ->assertDontSee('/api/device')
         ->assertDontSee('passwordParameter');
 
-    expect($router->refresh()->status)->toBe(RouterStatus::Offline);
+    expect($router->refresh()->status)->toBe(RouterStatus::Online);
+});
+
+test('dashboard uses fresh cached router information without dispatching a refresh', function () {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    Cache::put(RouterInformationService::cacheKey($router->id), [
+        'ssid' => 'Cached-WiFi',
+        'unavailableMessage' => null,
+        'fetched_at' => now()->getTimestamp(),
+    ], 600);
+    Queue::fake();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Cached-WiFi');
+
+    Queue::assertNotPushed(RefreshRouterInformation::class);
+});
+
+test('dashboard returns stale cached router information and dispatches a refresh', function () {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    Cache::put(RouterInformationService::cacheKey($router->id), [
+        'ssid' => 'Stale-WiFi',
+        'unavailableMessage' => null,
+        'fetched_at' => now()->subSeconds(120)->getTimestamp(),
+    ], 600);
+    Queue::fake();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Stale-WiFi');
+
+    Queue::assertPushed(RefreshRouterInformation::class, fn (RefreshRouterInformation $job): bool => $job->routerId === $router->id);
+});
+
+test('dashboard refreshes missing router information through the sync queue', function () {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    RouterParameterMapping::factory()->forDevice($router)->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Demo-WiFi');
+
+    expect(Cache::get(RouterInformationService::cacheKey($router->id))['ssid'])->toBe('Demo-WiFi');
+});
+
+test('page render dispatches a refresh job instead of calling genieacs directly', function () {
+    $user = User::factory()->active()->create();
+    Router::factory()->for($user)->online()->create();
+    Queue::fake();
+
+    $client = Mockery::mock(GenieAcsClient::class);
+    $client->shouldNotReceive('getDevice');
+    $client->shouldNotReceive('getWifiSettings');
+    $this->app->instance(GenieAcsClient::class, $client);
+
+    $this->actingAs($user)->get(route('dashboard'))->assertOk();
+
+    Queue::assertPushed(RefreshRouterInformation::class);
+});
+
+test('a settings read failure keeps the online status from the device lookup', function () {
+    $user = User::factory()->active()->create();
+    $router = Router::factory()->for($user)->online()->create();
+    RouterParameterMapping::factory()->forDevice($router)->create();
+
+    $client = Mockery::mock(GenieAcsClient::class);
+    $client->shouldReceive('getDevice')->once()->andReturn([
+        '_deviceId_' => $router->genieacs_device_id,
+        'online' => true,
+    ]);
+    $client->shouldReceive('getWifiSettings')->once()->andThrow(new RuntimeException('NBI failure'));
+    $this->app->instance(GenieAcsClient::class, $client);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('The current Wi-Fi name is not available right now.');
+
+    expect($router->refresh()->status)->toBe(RouterStatus::Online);
 });
 
 test('dashboard persists live router availability from genieacs', function (?bool $rawOnline, RouterStatus $expected) {
@@ -148,6 +247,7 @@ test('dashboard persists live router availability from genieacs', function (?boo
     ]);
     $client->shouldReceive('getWifiSettings')->once()->andReturn(['ssid' => 'Demo-WiFi']);
     $this->app->instance(GenieAcsClient::class, $client);
+    RouterParameterMapping::factory()->forDevice($router)->create();
 
     $this->actingAs($user)->get(route('dashboard'))->assertOk();
 
