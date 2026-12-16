@@ -5,11 +5,13 @@ namespace App\Jobs;
 use App\Models\WifiChangeRequest;
 use App\Services\GenieACS\GenieAcsFailureLogger;
 use App\Services\GenieACS\GenieAcsService;
+use App\Services\RouterService;
 use App\Services\WifiConfigurationService;
 use App\Services\WifiPasswordReplayService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Str;
 use Throwable;
 
 class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
@@ -34,9 +36,14 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
     public int $timeout;
 
     /**
+     * The correlation identifier used in failure logs.
+     */
+    public readonly string $requestId;
+
+    /**
      * Create a new job instance.
      */
-    public function __construct(public readonly int $wifiChangeRequestId)
+    public function __construct(public readonly int $wifiChangeRequestId, ?string $requestId = null)
     {
         $retryCount = config('genieacs.retry_count', 3);
         $this->tries = is_numeric($retryCount) ? max(1, (int) $retryCount + 1) : 4;
@@ -44,8 +51,10 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         $intervals = config('genieacs.retry_intervals_seconds', [10, 30, 60]);
         $this->backoff = is_array($intervals) ? array_values(array_map('intval', $intervals)) : [10, 30, 60];
 
-        $timeout = config('genieacs.task_timeout_seconds', 60);
-        $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 60;
+        $timeout = config('genieacs.job_timeout_seconds', 70);
+        $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 70;
+
+        $this->requestId = self::resolveRequestId($requestId);
     }
 
     /**
@@ -55,6 +64,7 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         GenieAcsService $genieAcs,
         WifiConfigurationService $configuration,
         WifiPasswordReplayService $passwordReplay,
+        RouterService $routerService,
     ): void {
         $request = WifiChangeRequest::with(['router', 'user'])->find($this->wifiChangeRequestId);
 
@@ -66,15 +76,6 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
 
         if (! is_string($taskId) || $taskId === '') {
             $configuration->markFailed($request, 'The Wi-Fi change could not be monitored.');
-
-            return;
-        }
-
-        $deadline = $request->submitted_at?->addSeconds($this->deadlineSeconds());
-
-        if ($deadline !== null && now()->greaterThanOrEqualTo($deadline)) {
-            $configuration->markTimedOut($request);
-            $passwordReplay->forget($request);
 
             return;
         }
@@ -96,7 +97,16 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         }
 
         if ($task['status'] === 'done') {
-            $this->verifyAndComplete($request, $genieAcs, $configuration, $passwordReplay);
+            $this->verifyAndComplete($request, $genieAcs, $configuration, $passwordReplay, $routerService);
+
+            return;
+        }
+
+        $deadline = $request->submitted_at?->addSeconds($this->deadlineSeconds());
+
+        if ($deadline !== null && now()->greaterThanOrEqualTo($deadline)) {
+            $configuration->markTimedOut($request);
+            $passwordReplay->forget($request);
 
             return;
         }
@@ -112,17 +122,28 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         GenieAcsService $genieAcs,
         WifiConfigurationService $configuration,
         WifiPasswordReplayService $passwordReplay,
+        RouterService $routerService,
     ): void {
-        $deviceId = $request->router()->value('genieacs_device_id');
+        $router = $request->router()->first();
+        $deviceId = $router?->genieacs_device_id;
 
-        if (! is_string($deviceId) || $deviceId === '') {
+        if ($router === null || ! is_string($deviceId) || $deviceId === '') {
             $configuration->markFailed($request, 'The Wi-Fi change could not be verified.');
             $passwordReplay->forget($request);
 
             return;
         }
 
-        $settings = $genieAcs->getWifiSettings($deviceId);
+        $mapping = $routerService->resolveMapping($router);
+
+        if ($mapping === null) {
+            $configuration->markFailed($request, 'The Wi-Fi change could not be verified. Please try again.');
+            $passwordReplay->forget($request);
+
+            return;
+        }
+
+        $settings = $genieAcs->getWifiSettings($deviceId, $mapping->ssid_parameter);
 
         if ($settings['ssid'] !== $request->requested_ssid) {
             $configuration->markFailed($request, 'The Wi-Fi change could not be verified. Please try again.');
@@ -168,7 +189,10 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
         app(GenieAcsFailureLogger::class)->log(
             'Wi-Fi configuration monitor failed',
             $exception ?? new \RuntimeException('Unknown failure'),
-            ['wifi_change_request_id' => $this->wifiChangeRequestId],
+            [
+                'wifi_change_request_id' => $this->wifiChangeRequestId,
+                'request_id' => $this->requestId,
+            ],
         );
     }
 
@@ -178,5 +202,33 @@ class MonitorGenieAcsTask implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return 'monitor-'.$this->wifiChangeRequestId;
+    }
+
+    /**
+     * Get the number of seconds the job remains unique.
+     */
+    public function uniqueFor(): int
+    {
+        $uniqueFor = config('genieacs.unique_for_seconds', 300);
+
+        return is_numeric($uniqueFor) ? max(1, (int) $uniqueFor) : 300;
+    }
+
+    /**
+     * Resolve a correlation identifier for the job.
+     */
+    private static function resolveRequestId(?string $requestId): string
+    {
+        if (is_string($requestId) && trim($requestId) !== '') {
+            return $requestId;
+        }
+
+        $header = request()->headers->get('X-Request-ID');
+
+        if (is_string($header) && trim($header) !== '') {
+            return $header;
+        }
+
+        return (string) Str::uuid();
     }
 }
