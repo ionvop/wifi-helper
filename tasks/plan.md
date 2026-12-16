@@ -55,94 +55,94 @@ Detailed acceptance criteria, file lists, and verification steps are in `tasks/t
 
 ### Phase 1: Foundation
 
-- [ ] Task 1: Add `UserRole`, the `role` column, and role-aware `User` helpers/factory state
-- [ ] Task 2: Add `AdminAuditLog`, its migration, and the `AdminAuditLogger` service
-- [ ] Task 3: Add `EnsureAdmin`/`EnsureCustomer`, admin routes, and role-based login redirect
-- [ ] Task 4: Add the admin layout, navigation, and dashboard shell
-- [ ] Task 5: Add the `admin:create` provisioning command
+- [x] Task 1: Add `UserRole`, the `role` column, and role-aware `User` helpers/factory state
+- [x] Task 2: Add `AdminAuditLog`, its migration, and the `AdminAuditLogger` service
+- [x] Task 3: Add `EnsureAdmin`/`EnsureCustomer`, admin routes, and role-based login redirect
+- [x] Task 4: Add the admin layout, navigation, and dashboard shell
+- [x] Task 5: Add the `admin:create` provisioning command
 
 ### Checkpoint: Foundation
 
-- [ ] Guest requests to `/admin` redirect to login
-- [ ] Customer requests to `/admin` return 403
-- [ ] An active admin can log in, is redirected to `/admin`, and sees the shell
-- [ ] `admin:create` creates an active admin account
-- [ ] Focused tests, Pint, and PHPStan pass for the changed files
+- [x] Guest requests to `/admin` redirect to login
+- [x] Customer requests to `/admin` return 403
+- [x] An active admin can log in, is redirected to `/admin`, and sees the shell
+- [x] `admin:create` creates an active admin account
+- [x] Focused tests, Pint, and PHPStan pass for the changed files
 
 ### Phase 2: Dashboard
 
-- [ ] Task 6: Build dashboard summary counts and recent failures
+- [x] Task 6: Build dashboard summary counts and recent failures
 
 ### Checkpoint: Dashboard
 
-- [ ] Summary counts match seeded data
-- [ ] Recent failed/timed-out requests are listed with customer and router context
-- [ ] Dashboard uses aggregate queries and eager loading; no N+1 regression
+- [x] Summary counts match seeded data
+- [x] Recent failed/timed-out requests are listed with customer and router context
+- [x] Dashboard uses aggregate queries and eager loading; no N+1 regression
 
 ### Phase 3: Request Monitoring and Retry (highest risk)
 
-- [ ] Task 7: Build the cross-customer request list, filters, and detail page
-- [ ] Task 8: Add the retry count column, model state helpers, and service transition
-- [ ] Task 9: Add the retry endpoint, UI, audit entry, and queue dispatch
+- [x] Task 7: Build the cross-customer request list, filters, and detail page
+- [x] Task 8: Add the retry count column, model state helpers, and service transition
+- [x] Task 9: Add the retry endpoint, UI, audit entry, and queue dispatch
 
 ### Checkpoint: Request Monitoring and Retry
 
-- [ ] Administrators can filter by status, customer, router, and date
-- [ ] Request detail never exposes password-replay fields
-- [ ] A failed request with a task ID can be retried and re-enters the queue
-- [ ] Requests without a task ID, or over the retry cap, cannot be retried
-- [ ] Retry and its rejection paths are audited without secrets
+- [x] Administrators can filter by status, customer, router, and date
+- [x] Request detail never exposes password-replay fields
+- [x] A failed request with a task ID can be retried and re-enters the queue
+- [x] Requests without a task ID, or over the retry cap, cannot be retried
+- [x] Retry and its rejection paths are audited without secrets
 
 ### Phase 4: Customer Management
 
-- [ ] Task 10: Build customer list, search, and status management
-- [ ] Task 11: Build customer create and edit
-- [ ] Task 12: Build customer password reset
+- [x] Task 10: Build customer list, search, and status management
+- [x] Task 11: Build customer create and edit
+- [x] Task 12: Build customer password reset
 
 ### Checkpoint: Customer Management
 
-- [ ] Administrators can search customers and change account status
-- [ ] Administrators can create and update customer accounts
-- [ ] Password reset works and never records the password
-- [ ] Admin accounts cannot be edited or suspended through customer routes
+- [x] Administrators can search customers and change account status
+- [x] Administrators can create and update customer accounts
+- [x] Password reset works and never records the password
+- [x] Admin accounts cannot be edited or suspended through customer routes
 
 ### Phase 5: Router Management
 
-- [ ] Task 13: Build router list and search
-- [ ] Task 14: Build router create, edit, and reassignment
+- [x] Task 13: Build router list and search
+- [x] Task 14: Build router create, edit, and reassignment
 
 ### Checkpoint: Router Management
 
-- [ ] Administrators can search routers by device, serial, MAC, model, or customer
-- [ ] Routers can be assigned and reassigned between customers
-- [ ] Router metadata and management status can be updated
-- [ ] Router changes are audited
+- [x] Administrators can search routers by device, serial, MAC, model, or customer
+- [x] Routers can be assigned and reassigned between customers
+- [x] Router metadata and management status can be updated
+- [x] Router changes are audited
 
 ### Phase 6: Parameter Mapping Management
 
-- [ ] Task 15: Build mapping list, search, and enable/disable
-- [ ] Task 16: Build mapping create and edit, including `data_model`
+- [x] Task 15: Build mapping list, search, and enable/disable
+- [x] Task 16: Build mapping create and edit, including `data_model`
 
 ### Checkpoint: Parameter Mapping Management
 
-- [ ] Administrators can search mappings and toggle enabled state
-- [ ] Mappings can be created and updated with SSID/password parameter paths
-- [ ] `data_model` is persisted and editable
-- [ ] Mapping changes are audited
+- [x] Administrators can search mappings and toggle enabled state
+- [x] Mappings can be created and updated with SSID/password parameter paths
+- [x] `data_model` is persisted and editable
+- [x] Mapping changes are audited
 
 ### Phase 7: Audit and Hardening
 
-- [ ] Task 17: Build the audit log viewer
-- [ ] Task 18: Exclude `/admin` from the service worker and verify the admin shell is PWA-free
-- [ ] Task 19: Final security review, regression tests, and full verification suite
+- [x] Task 17: Build the audit log viewer
+- [x] Task 18: Exclude `/admin` from the service worker and verify the admin shell is PWA-free
+- [x] Task 19: Final security review, regression tests, and full verification suite
 
 ### Checkpoint: Complete
 
 - [ ] All acceptance criteria in `tasks/todo.md` are met
-- [ ] `php artisan test --compact` passes
-- [ ] `vendor/bin/pint --dirty --format agent` passes
-- [ ] `vendor/bin/phpstan analyse --memory-limit=1G` passes
-- [ ] `npm run build` succeeds
+- [x] `php artisan test --compact` passes
+- [x] `vendor/bin/pint --dirty --format agent` passes
+- [x] `vendor/bin/phpstan analyse --memory-limit=1G` passes
+- [x] `npm run build` succeeds
 - [ ] Manual admin flow works end-to-end with mock GenieACS
 - [ ] Human review and approval before implementation begins
 
