@@ -39,6 +39,52 @@ test('authenticates a customer by email', function () {
     $this->assertAuthenticatedAs($user);
 });
 
+test('authenticates a username case-insensitively', function () {
+    $user = User::factory()->active()->create([
+        'username' => 'MixedCase-Customer',
+        'password' => Hash::make('password'),
+    ]);
+
+    $this->post(route('login'), [
+        'identity' => 'mixedcase-customer',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('authenticates an email case-insensitively', function () {
+    $user = User::factory()->active()->create([
+        'email' => 'MixedCase@Example.com',
+        'password' => Hash::make('password'),
+    ]);
+
+    $this->post(route('login'), [
+        'identity' => 'mixedcase@example.com',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+});
+
+test('username precedence is case-insensitive', function () {
+    $user = User::factory()->active()->create([
+        'username' => 'Shared@Example.com',
+        'password' => Hash::make('password'),
+    ]);
+    User::factory()->active()->create([
+        'email' => 'shared@example.com',
+        'password' => Hash::make('different-password'),
+    ]);
+
+    $this->post(route('login'), [
+        'identity' => 'SHARED@EXAMPLE.COM',
+        'password' => 'password',
+    ])->assertRedirect(route('dashboard'));
+
+    $this->assertAuthenticatedAs($user);
+});
+
 test('username identity takes precedence over another users email', function () {
     $user = User::factory()->active()->create([
         'username' => 'shared@example.com',
