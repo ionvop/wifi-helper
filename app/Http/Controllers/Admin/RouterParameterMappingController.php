@@ -73,6 +73,12 @@ class RouterParameterMappingController extends Controller
                 'data_model' => $mapping->data_model,
                 'ssid_parameter' => $mapping->ssid_parameter,
                 'password_parameter' => $mapping->password_parameter,
+                'ssid_min_length' => $mapping->ssid_min_length,
+                'ssid_max_length' => $mapping->ssid_max_length,
+                'ssid_pattern' => $mapping->ssid_pattern,
+                'password_min_length' => $mapping->password_min_length,
+                'password_max_length' => $mapping->password_max_length,
+                'password_pattern' => $mapping->password_pattern,
                 'enabled' => $mapping->enabled,
             ]);
 
@@ -112,6 +118,12 @@ class RouterParameterMappingController extends Controller
             'data_model',
             'ssid_parameter',
             'password_parameter',
+            'ssid_min_length',
+            'ssid_max_length',
+            'ssid_pattern',
+            'password_min_length',
+            'password_max_length',
+            'password_pattern',
             'enabled',
         ];
 
