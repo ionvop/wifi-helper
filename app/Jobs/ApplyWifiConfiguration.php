@@ -13,6 +13,7 @@ use App\Services\WifiPasswordReplayService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Str;
 use Throwable;
 
 class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
@@ -37,9 +38,14 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
     public int $timeout;
 
     /**
+     * The correlation identifier used in failure logs.
+     */
+    public readonly string $requestId;
+
+    /**
      * Create a new job instance.
      */
-    public function __construct(public readonly int $wifiChangeRequestId)
+    public function __construct(public readonly int $wifiChangeRequestId, ?string $requestId = null)
     {
         $retryCount = config('genieacs.retry_count', 3);
         $this->tries = is_numeric($retryCount) ? max(1, (int) $retryCount + 1) : 4;
@@ -47,8 +53,10 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         $intervals = config('genieacs.retry_intervals_seconds', [10, 30, 60]);
         $this->backoff = is_array($intervals) ? array_values(array_map('intval', $intervals)) : [10, 30, 60];
 
-        $timeout = config('genieacs.task_timeout_seconds', 60);
-        $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 60;
+        $timeout = config('genieacs.job_timeout_seconds', 70);
+        $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 70;
+
+        $this->requestId = self::resolveRequestId($requestId);
     }
 
     /**
@@ -107,7 +115,7 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         } catch (GenieAcsException $exception) {
             app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
                 'wifi_change_request_id' => $this->wifiChangeRequestId,
-                'request_id' => request()->headers->get('X-Request-ID'),
+                'request_id' => $this->requestId,
             ]);
 
             $passwordReplay->restore($request, $password);
@@ -116,7 +124,7 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         } catch (Throwable $exception) {
             app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
                 'wifi_change_request_id' => $this->wifiChangeRequestId,
-                'request_id' => request()->headers->get('X-Request-ID'),
+                'request_id' => $this->requestId,
             ]);
 
             $configuration->markFailed($request, 'The Wi-Fi change could not be submitted. Please try again.');
@@ -136,7 +144,7 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        MonitorGenieAcsTask::dispatch($request->id);
+        MonitorGenieAcsTask::dispatch($request->id, $this->requestId);
     }
 
     /**
@@ -154,7 +162,10 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
         app(GenieAcsFailureLogger::class)->log(
             'Wi-Fi configuration submission job failed',
             $exception ?? new \RuntimeException('Unknown failure'),
-            ['wifi_change_request_id' => $this->wifiChangeRequestId],
+            [
+                'wifi_change_request_id' => $this->wifiChangeRequestId,
+                'request_id' => $this->requestId,
+            ],
         );
     }
 
@@ -164,5 +175,33 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
     public function uniqueId(): string
     {
         return (string) $this->wifiChangeRequestId;
+    }
+
+    /**
+     * Get the number of seconds the job remains unique.
+     */
+    public function uniqueFor(): int
+    {
+        $uniqueFor = config('genieacs.unique_for_seconds', 300);
+
+        return is_numeric($uniqueFor) ? max(1, (int) $uniqueFor) : 300;
+    }
+
+    /**
+     * Resolve a correlation identifier for the job.
+     */
+    private static function resolveRequestId(?string $requestId): string
+    {
+        if (is_string($requestId) && trim($requestId) !== '') {
+            return $requestId;
+        }
+
+        $header = request()->headers->get('X-Request-ID');
+
+        if (is_string($header) && trim($header) !== '') {
+            return $header;
+        }
+
+        return (string) Str::uuid();
     }
 }
