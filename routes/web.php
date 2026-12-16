@@ -29,8 +29,11 @@ Route::middleware(['auth', EnsureActiveAccount::class, EnsureCustomer::class])->
     Route::get('/routers/{router}', [RouterController::class, 'show'])->name('router.show');
 
     Route::get('/wifi/settings', [WifiController::class, 'create'])->name('wifi.settings');
-    Route::post('/wifi/settings', [WifiController::class, 'store'])->name('wifi.settings.store');
+    Route::post('/wifi/settings', [WifiController::class, 'store'])
+        ->middleware('throttle:wifi-settings')
+        ->name('wifi.settings.store');
     Route::get('/wifi/requests/{wifiChangeRequest?}', [RequestStatusController::class, 'show'])->name('wifi.requests.status');
     Route::get('/wifi/history', [HistoryController::class, 'index'])->name('wifi.requests.history');
     Route::view('/account', 'account.show')->name('account.show');
+    Route::view('/pwa/install', 'pwa.install')->name('pwa.install');
 });
