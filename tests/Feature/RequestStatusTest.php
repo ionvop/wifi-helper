@@ -35,6 +35,18 @@ test('status page shows the authenticated customers request only', function () {
         ->assertDontSee('Foreign-Status-WiFi');
 });
 
+test('pending requests explain that they are waiting for the router', function () {
+    [$user, $router] = statusRequestUser();
+    $request = WifiChangeRequest::factory()->recycle($user, $router)->pending()->create([
+        'requested_ssid' => 'Pending-WiFi',
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('wifi.requests.status', $request))
+        ->assertOk()
+        ->assertSee('waiting for your router to become available');
+});
+
 test('status page shows request details and a customer safe error message', function () {
     [$user, $router] = statusRequestUser();
     $submittedAt = now()->subMinutes(20)->setSeconds(0);
