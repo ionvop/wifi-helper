@@ -25,6 +25,12 @@ class RouterParameterMappingFactory extends Factory
             'data_model' => 'TR-181',
             'ssid_parameter' => 'Device.WiFi.SSID.1.SSID',
             'password_parameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
+            'ssid_min_length' => 1,
+            'ssid_max_length' => 32,
+            'ssid_pattern' => null,
+            'password_min_length' => 8,
+            'password_max_length' => 63,
+            'password_pattern' => null,
             'enabled' => true,
         ];
     }
