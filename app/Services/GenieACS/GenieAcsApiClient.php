@@ -40,47 +40,28 @@ class GenieAcsApiClient implements GenieAcsClient
     public function getWifiSettings(string $deviceId, ?string $ssidParameter = null): array
     {
         $device = $this->getDevice($deviceId);
-        $ssid = $ssidParameter !== null ? $this->extractParameter($device, $ssidParameter) : null;
 
-        if ($ssid === null) {
-            foreach (['ssid', 'SSID'] as $key) {
-                $value = $device[$key] ?? null;
-
-                if (is_string($value) && trim($value) !== '') {
-                    $ssid = $value;
-
-                    break;
-                }
-            }
-        }
-
-        if ($ssid === null) {
-            foreach (['Device.WiFi.SSID.1.SSID', 'InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID'] as $path) {
-                $ssid = $this->extractParameter($device, $path);
-
-                if ($ssid !== null) {
-                    break;
-                }
-            }
-        }
-
-        return ['ssid' => $ssid];
+        return [
+            'ssid' => $ssidParameter !== null ? $this->extractParameter($device, $ssidParameter) : null,
+        ];
     }
 
     /**
      * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
-     * @return array{_id: string, device: string, status: string}
+     * @return array<string, mixed>
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array
     {
-        return $this->request()->post('/tasks/', [
-            'device' => $deviceId,
-            'name' => 'setParameterValues',
-            'parameterValues' => [
-                [$parameters['ssidParameter'], $parameters['ssid'], 'xsd:string'],
-                [$parameters['passwordParameter'], $parameters['password'], 'xsd:string'],
+        return $this->request()->post(
+            '/devices/'.rawurlencode($deviceId).'/tasks?connection_request',
+            [
+                'name' => 'setParameterValues',
+                'parameterValues' => [
+                    [$parameters['ssidParameter'], $parameters['ssid'], 'xsd:string'],
+                    [$parameters['passwordParameter'], $parameters['password'], 'xsd:string'],
+                ],
             ],
-        ])->throw()->json();
+        )->throw()->json();
     }
 
     /**
@@ -92,7 +73,21 @@ class GenieAcsApiClient implements GenieAcsClient
             'query' => json_encode(['_id' => $taskId], JSON_THROW_ON_ERROR),
         ])->throw()->json();
 
-        return $this->firstRecord($response);
+        $task = $this->firstRecord($response);
+
+        if ($task === []) {
+            // GenieACS deletes a task once the CPE executes it successfully, so
+            // an absent task means it completed. Faulted tasks stay queued.
+            return ['_id' => $taskId, 'status' => 'done'];
+        }
+
+        $deviceId = $task['device'] ?? null;
+
+        if (is_string($deviceId) && $deviceId !== '' && $this->hasFault($deviceId, $taskId)) {
+            return [...$task, 'status' => 'failed'];
+        }
+
+        return [...$task, 'status' => 'pending'];
     }
 
     /**
@@ -100,7 +95,19 @@ class GenieAcsApiClient implements GenieAcsClient
      */
     public function retryTask(string $taskId): array
     {
-        return $this->request()->post('/tasks/'.rawurlencode($taskId).'/retry')->throw()->json();
+        // GenieACS responds with an empty body; the task is requeued in place.
+        $this->request()->post('/tasks/'.rawurlencode($taskId).'/retry')->throw();
+
+        return ['_id' => $taskId, 'status' => 'queued'];
+    }
+
+    private function hasFault(string $deviceId, string $taskId): bool
+    {
+        $response = $this->request()->get('/faults/', [
+            'query' => json_encode(['_id' => $deviceId.':task_'.$taskId], JSON_THROW_ON_ERROR),
+        ])->throw()->json();
+
+        return is_array($response) && $response !== [];
     }
 
     /**
