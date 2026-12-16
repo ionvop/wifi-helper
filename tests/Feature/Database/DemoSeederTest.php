@@ -28,3 +28,14 @@ test('the application resolves the mock GenieACS driver by default', function ()
     expect(config('genieacs.driver'))->toBe('mock');
     expect(app(GenieAcsClient::class))->toBeInstanceOf(MockGenieAcsClient::class);
 });
+
+test('the demo seeder refuses to run in production', function () {
+    $this->app->detectEnvironment(fn () => 'production');
+
+    $this->seed(DatabaseSeeder::class);
+
+    expect(User::count())->toBe(0)
+        ->and(Router::count())->toBe(0)
+        ->and(RouterParameterMapping::count())->toBe(0)
+        ->and(WifiChangeRequest::count())->toBe(0);
+});
