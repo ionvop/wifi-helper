@@ -55,7 +55,7 @@ The dashboard is your home page and shows:
 | Section | Contents |
 |---|---|
 | **Account** | Your name and ISP customer ID |
-| **Router** | Manufacturer, model, serial number, firmware version, management status (Online / Offline / Unknown), and the **current Wi-Fi name (SSID)** |
+| **Router** | Manufacturer, model, serial number, MAC address, firmware version, management status (Online / Offline / Unknown), and the **current Wi-Fi name (SSID)** |
 | **Most recent configuration request** | Requested Wi-Fi name, status, submission time, router model |
 
 From here you can reach **View router details**, **Change Wi-Fi settings**, or **View request status**.
@@ -66,7 +66,7 @@ From here you can reach **View router details**, **Change Wi-Fi settings**, or *
 
 ### 2.4 Router details
 
-Select **View router details** on the dashboard (or open the router page directly). It repeats the router panel with the same fields plus your most recent request summary. This page is read-only.
+Select **View router details** on the dashboard (or open the router page directly). It repeats the router panel with the same fields — including the router's MAC address — plus your most recent request summary. This page is read-only.
 
 ### 2.5 Changing your Wi-Fi name and password
 
@@ -79,16 +79,19 @@ Go to **Wi-Fi settings** in the navigation.
 | Rule | Value |
 |---|---|
 | Required | Yes |
+| Minimum length | 1 character |
 | Maximum length | 32 characters |
 | Allowed characters | Letters, numbers, spaces, dots (`.`), hyphens (`-`), underscores (`_`) |
 | Not allowed | Symbols such as `@ # $ % & * ( ) / \ : ; " '` and non-Latin characters |
+
+> Your ISP may apply stricter minimum/maximum lengths or an extra character pattern for your router model. If a value is rejected, check the message shown under the field or contact your ISP.
 
 **Step 3 — Enter the new Wi-Fi password.**
 
 | Rule | Value |
 |---|---|
 | Required | Yes |
-| Length | 8 to 63 characters |
+| Length | 8 to 63 characters by default; your ISP may set a different range for your router model |
 | Allowed characters | Printable ASCII (letters, numbers, symbols, spaces) |
 | Tip | Use **Show** / **Hide** to verify what you typed |
 
@@ -116,7 +119,7 @@ The **Request status** page shows:
 - Requested Wi-Fi name
 - An error message, if the request failed
 
-While the request is **Pending** or **Processing**, the page refreshes automatically every 3 seconds and displays *"We are checking for updates automatically."* You can leave the page and come back later — the request continues in the background.
+While the request is **Pending** or **Processing**, the page refreshes automatically every 3 seconds and displays *"We are checking for updates automatically."* A **Pending** request also explains that it is waiting for your router to become available before the update starts. You can leave the page and come back later — the request continues in the background.
 
 **Typical timeline:** submission is usually accepted within seconds. Applying the change to the router normally completes within about a minute. If the router is offline or slow, the request may end as **Timed out** after roughly 60 seconds plus retries.
 
@@ -135,11 +138,11 @@ Passwords are never shown in history.
 
 ### 2.8 Account
 
-The **Account** page is a placeholder in this release and states that detailed account management will arrive later. To change your name, email, username, or password, contact your ISP.
+The **Account** page shows your name and ISP customer number. It is read-only. To change your name, email, username, or password, contact your ISP. The page also links to the **PWA install guide**.
 
 ### 2.9 Installing the app (PWA)
 
-Open **PWA install guide** in the navigation, or follow these steps.
+Open the **PWA install guide** from your account page, or follow these steps.
 
 **Android (Chrome)**
 1. Open the site in Chrome.
@@ -175,6 +178,7 @@ Open **PWA install guide** in the navigation, or follow these steps.
 | Double submission | Blocked — each form submission carries a one-time key |
 | Account status required | **Active** only |
 | Router support required | Router model must have a registered parameter mapping |
+| Router-specific limits | Your ISP may set stricter SSID/password lengths or character patterns for your router model |
 
 ### 2.12 Messages you may see
 
@@ -188,6 +192,7 @@ Open **PWA install guide** in the navigation, or follow these steps.
 | *This router does not support Wi-Fi configuration yet.* | No parameter mapping registered for your router model | Contact your ISP |
 | *A router must be assigned to your account before Wi-Fi settings can be changed.* | No router linked to your account | Contact your ISP |
 | *The current Wi-Fi name is not available right now.* | Router offline or unreachable | Check your router's power/connection |
+| *We are checking your router. Please try again in a moment.* | The first page load is refreshing router information in the background | Reload the page in a few seconds |
 | *The Wi-Fi change took too long. Please try again.* | Router didn't confirm in time | Retry after the cooldown |
 | *The Wi-Fi change could not be applied. Please try again.* | Router rejected or failed the change | Retry; contact ISP if repeated |
 | *The Wi-Fi change could not be verified. Please try again.* | Router reported success but the SSID didn't match | Retry |
@@ -280,13 +285,19 @@ A customer **cannot** submit Wi-Fi changes until an enabled mapping exists for t
 | `data_model` | `TR-098` or `TR-181` (reference only) |
 | `ssid_parameter` | Full parameter path for the SSID |
 | `password_parameter` | Full parameter path for the passphrase |
+| `ssid_min_length`, `ssid_max_length` | Allowed SSID length range (defaults `1`–`32`) |
+| `ssid_pattern` | Optional additional regular expression for the SSID (for example `/^[A-Za-z0-9 ._-]+$/`) |
+| `password_min_length`, `password_max_length` | Allowed password length range (defaults `8`–`63`) |
+| `password_pattern` | Optional additional regular expression for the password |
 | `enabled` | Must be `true` |
 
 ```bash
-php artisan tinker --execute 'App\Models\RouterParameterMapping::create(["manufacturer" => "Huawei", "model" => "HG8245H", "firmware_version" => null, "data_model" => "TR-098", "ssid_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID", "password_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase", "enabled" => true]);'
+php artisan tinker --execute 'App\Models\RouterParameterMapping::create(["manufacturer" => "Huawei", "model" => "HG8245H", "firmware_version" => null, "data_model" => "TR-098", "ssid_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.SSID", "password_parameter" => "InternetGatewayDevice.LANDevice.1.WLANConfiguration.1.PreSharedKey.1.KeyPassphrase", "ssid_min_length" => 1, "ssid_max_length" => 32, "ssid_pattern" => null, "password_min_length" => 8, "password_max_length" => 63, "password_pattern" => null, "enabled" => true]);'
 ```
 
 **Resolution order:** exact firmware match first, then the `NULL`-firmware fallback, then the newest record. Register a `NULL` fallback per model so firmware upgrades don't break customers.
+
+**Validation restrictions:** the mapping's length ranges and optional patterns are applied in addition to the base SSID/password rules. Defaults preserve the standard 1–32 character SSID and 8–63 character password ranges.
 
 ### 3.5 Suspending and reactivating accounts
 
@@ -362,11 +373,16 @@ php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")-
 | `GENIEACS_NBI_PORT` | NBI port | `7557` |
 | `GENIEACS_USERNAME` / `GENIEACS_PASSWORD` | NBI credentials (server-side only) | — |
 | `GENIEACS_HTTP_TIMEOUT_SECONDS` | GenieACS HTTP response timeout | `60` |
-| `GENIEACS_TASK_TIMEOUT_SECONDS` | Per-task timeout | `60` |
+| `GENIEACS_JOB_TIMEOUT_SECONDS` | Queue job timeout; must exceed the HTTP timeout | `70` |
+| `GENIEACS_UNIQUE_FOR_SECONDS` | Maximum uniqueness window for queued jobs | `300` |
+| `GENIEACS_TASK_TIMEOUT_SECONDS` | Per-task timeout used to derive the monitor deadline | `60` |
+| `GENIEACS_ONLINE_THRESHOLD_SECONDS` | How recently a device must have informed to be considered online | `300` |
+| `GENIEACS_ROUTER_INFO_CACHE_SECONDS` | How long router information is considered fresh before a background refresh | `60` |
 | `GENIEACS_RETRY_COUNT` | Retries after the first attempt | `3` |
 | `GENIEACS_RETRY_INTERVALS_SECONDS` | Comma-separated retry backoff | `10,30,60` |
 | `GENIEACS_PASSWORD_REPLAY_TTL_SECONDS` | Encrypted password retention window | `120` |
 | `GENIEACS_STALE_PENDING_TIMEOUT_SECONDS` | Age at which a `Pending` request is swept to `Timed out` | Retry budget (`100` with defaults) |
+| `BACKUP_RETENTION_DAYS` | Days of database backups to keep | `7` |
 | `TRUSTED_PROXIES` | Comma-separated proxy IPs | — |
 
 > Administrator accounts are ordinary `users` rows with `role = admin`. Provision the first administrator through a one-time Artisan command, then use the admin dashboard for subsequent accounts.
@@ -378,7 +394,7 @@ php artisan tinker --execute 'dump(App\Models\WifiChangeRequest::with("router")-
 Wi-Fi changes are processed asynchronously. **Without a running worker, every request stays Pending forever.**
 
 ```bash
-php artisan queue:work --tries=4 --timeout=60
+php artisan queue:work --tries=4 --timeout=70
 ```
 
 Run this under a process supervisor (systemd, Supervisor, Laravel Cloud worker) and restart it on deploy. Two jobs are involved:
@@ -386,7 +402,7 @@ Run this under a process supervisor (systemd, Supervisor, Laravel Cloud worker) 
 - `ApplyWifiConfiguration` — submits the change to GenieACS, moves the request to **Processing**.
 - `MonitorGenieAcsTask` — polls the task, verifies the SSID, then marks **Successful**, **Failed**, or **Timed out**.
 
-Retry backoff is 10s, 30s, 60s, owned by the queue's `$tries` and `$backoff`. The task deadline is derived from that retry budget, so all configured retries are reachable. Both jobs are unique per request, so duplicates are suppressed.
+Retry backoff is 10s, 30s, 60s, owned by the queue's `$tries` and `$backoff`. The task deadline is derived from that retry budget, so all configured retries are reachable. Both jobs are unique per request, with a finite uniqueness window (`GENIEACS_UNIQUE_FOR_SECONDS`). The job timeout (`GENIEACS_JOB_TIMEOUT_SECONDS`, default 70s) exceeds the HTTP timeout so a job is never killed while an NBI request is still in flight.
 
 A scheduled sweeper also runs every minute. It marks `Pending` requests older than `GENIEACS_STALE_PENDING_TIMEOUT_SECONDS` as **Timed out**, so a request cannot remain Pending forever when the worker never starts. Run the standard Laravel scheduler alongside the queue worker:
 
@@ -407,17 +423,33 @@ A scheduled sweeper also runs every minute. It marks `Pending` requests older th
 
 - **Failed jobs:** `php artisan queue:failed` — inspect and retry with `php artisan queue:retry all`.
 - **Application logs:** `storage/logs/laravel.log`. GenieACS failures log only allow-listed technical context plus exception type and a request ID — never SSIDs or passwords.
-- **Request IDs:** every exception context includes a `request_id` (from `X-Request-ID` or a generated UUID). Ask customers for the time of failure to correlate.
+- **Request IDs:** every exception context includes a `request_id` (from `X-Request-ID` or a generated UUID). Jobs capture the request ID at dispatch time and pass it from the submission job to the monitor job, so queued failure logs also contain a non-null ID. Ask customers for the time of failure to correlate.
 - **Health check:** `GET /up`.
 
 ### 4.5 Backups
 
-Back up the SQLite database file and `storage/`. The database holds accounts, routers, mappings, and request history. Verify restores periodically.
+The database holds accounts, routers, mappings, and request history. Back it up with the scheduled Artisan command:
+
+```bash
+php artisan db:backup
+```
+
+The command copies the configured SQLite database to `storage/app/backups` with a timestamped filename, prunes backups older than `BACKUP_RETENTION_DAYS` (default 7), and logs the result. It is scheduled daily in `bootstrap/app.php`; run the Laravel scheduler alongside the queue worker. Non-SQLite connections fail with a clear message rather than copying an invalid file.
+
+**Restore procedure**
+
+1. Stop the queue worker and web server.
+2. Copy the chosen `storage/app/backups/backup-*.sqlite` file over the configured database path.
+3. Restart the queue worker and web server.
+4. Verify with `php artisan migrate:status` and a read-only query.
+
+Also back up `storage/` (logs and uploaded assets) according to your hosting provider's policy.
 
 ### 4.6 Security posture (already enforced)
 
 - Session auth with regeneration on login and invalidation on logout.
 - Login throttling: 5 attempts/minute per identity + IP.
+- Wi-Fi submission throttling: 10 requests/minute per user + IP, plus the 5-per-hour and 10-minute business rules.
 - CSRF protection on all state-changing routes (missing token → 419).
 - Security headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and HSTS in production.
 - `Cache-Control: no-store` on all authenticated responses.
@@ -434,7 +466,7 @@ npm run build
 
 Run after any Blade, CSS, JS, or PWA asset change. If a page fails with *"Unable to locate file in Vite manifest"*, the build is stale.
 
-PWA assets live in `public/`: `manifest.json`, `service-worker.js`, `offline.html`, `icons/icon-192.png`, `icons/icon-512.png`. Installation requires **HTTPS** (or localhost).
+PWA assets live in `public/`: `manifest.json`, `service-worker.js`, `offline.html`, `icons/icon-192.png`, `icons/icon-512.png`, `icons/icon-192-maskable.png`, and `icons/icon-512-maskable.png`. The manifest declares separate `any` and `maskable` icon purposes; the maskable icons include safe-zone padding. Installation requires **HTTPS** (or localhost).
 
 ### 4.8 Verification commands
 
@@ -454,9 +486,28 @@ php artisan migrate:fresh --seed
 
 Creates a demo customer: **username** `demo-customer`, **email** `test@example.com`, **password** `password`, with one router and three historical requests, using the mock GenieACS driver.
 
-To exercise the administrator dashboard, create an administrator account with `role = admin` (for example, via the seeder or Artisan).
+> **Production guard:** `DatabaseSeeder` refuses to run when `APP_ENV=production` and prints a warning instead of creating the known demo credentials. Seed demo data only in local, staging, or testing environments.
+
+To exercise the administrator dashboard, create an administrator account with `php artisan admin:create` (or set `role = admin` on an existing user).
 
 > The public landing page at `/` is still the framework default. Share the **`/login`** URL with customers.
+
+### 4.10 Manual PWA device-testing checklist
+
+Automated tests cover the manifest, icons, service worker registration, offline page, and sensitive-cache exclusions. The following checks must be performed manually on real devices and recorded in the roadmap acceptance section.
+
+| # | Check | Chrome Android | Safari iOS | Chrome desktop | Edge desktop | Safari macOS |
+|---:|---|---|---|---|---|---|
+| 1 | Install prompt or browser install option appears | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 2 | App launches in standalone mode (no browser chrome) | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 3 | Service worker registers and the app loads offline | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 4 | Offline page appears for an unreachable navigation | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 5 | Wi-Fi submission is blocked while offline | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 6 | Update prompt appears after a new deployment and reloads | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 7 | Layout is usable at mobile and desktop widths | ☐ | ☐ | ☐ | ☐ | ☐ |
+| 8 | Session persists across app restarts | ☐ | ☐ | ☐ | ☐ | ☐ |
+
+Record the date, browser version, device, and any failures for each row. A failed row must be fixed or explicitly waived by the client before final acceptance.
 
 ---
 
@@ -468,7 +519,7 @@ To exercise the administrator dashboard, create an administrator account with `r
 
 | Status | Meaning | Final? |
 |---|---|---|
-| Pending | Accepted, waiting for the worker to submit it | No |
+| Pending | Accepted; waiting for the router to become available and the worker to submit it | No |
 | Processing | Submitted to GenieACS; awaiting router confirmation | No |
 | Successful | Router confirmed the new SSID | Yes |
 | Failed | Router rejected the change or submission failed | Yes |
@@ -511,14 +562,23 @@ stateDiagram-v2
 | `/pwa/install` | `pwa.install` | Active customer |
 | `/admin` | `admin.dashboard` | Administrator only |
 | `/admin/customers` | `admin.customers.index` | Administrator only |
+| `/admin/customers` | `admin.customers.store` | Administrator only |
 | `/admin/customers/create` | `admin.customers.create` | Administrator only |
+| `/admin/customers/{user}` | `admin.customers.update` | Administrator only |
 | `/admin/customers/{user}/edit` | `admin.customers.edit` | Administrator only |
+| `/admin/customers/{user}/status` | `admin.customers.status` | Administrator only |
+| `/admin/customers/{user}/password` | `admin.customers.password` | Administrator only |
 | `/admin/routers` | `admin.routers.index` | Administrator only |
+| `/admin/routers` | `admin.routers.store` | Administrator only |
 | `/admin/routers/create` | `admin.routers.create` | Administrator only |
+| `/admin/routers/{router}` | `admin.routers.update` | Administrator only |
 | `/admin/routers/{router}/edit` | `admin.routers.edit` | Administrator only |
 | `/admin/parameter-mappings` | `admin.mappings.index` | Administrator only |
+| `/admin/parameter-mappings` | `admin.mappings.store` | Administrator only |
 | `/admin/parameter-mappings/create` | `admin.mappings.create` | Administrator only |
+| `/admin/parameter-mappings/{mapping}` | `admin.mappings.update` | Administrator only |
 | `/admin/parameter-mappings/{mapping}/edit` | `admin.mappings.edit` | Administrator only |
+| `/admin/parameter-mappings/{mapping}/toggle` | `admin.mappings.toggle` | Administrator only |
 | `/admin/requests` | `admin.requests.index` | Administrator only |
 | `/admin/requests/{wifiChangeRequest}` | `admin.requests.show` | Administrator only |
 | `/admin/requests/{wifiChangeRequest}/retry` | `admin.requests.retry` | Administrator only |
@@ -535,6 +595,6 @@ PWA assets (`/manifest.json`, `/service-worker.js`, `/offline.html`, `/icons/*`)
 |---|---|---|
 | `users` | Customer and administrator accounts | `username`, `email`, `isp_customer_id`, `role`, `status`, `password` |
 | `routers` | Assigned CPE | `user_id`, `genieacs_device_id`, `manufacturer`, `model`, `firmware_version`, `status` |
-| `router_parameter_mappings` | SSID/password parameter paths per model | `manufacturer`, `model`, `firmware_version`, `ssid_parameter`, `password_parameter`, `enabled` |
+| `router_parameter_mappings` | SSID/password parameter paths and validation restrictions per model | `manufacturer`, `model`, `firmware_version`, `ssid_parameter`, `password_parameter`, `ssid_min_length`, `ssid_max_length`, `ssid_pattern`, `password_min_length`, `password_max_length`, `password_pattern`, `enabled` |
 | `wifi_change_requests` | Request history and state | `user_id`, `router_id`, `requested_ssid`, `status`, `error_message`, `attempts`, `submitted_at`, `completed_at` |
 | `admin_audit_logs` | Administrative action history | `admin_user_id`, `action`, `auditable_type`, `auditable_id`, `changes`, `ip_address`, `created_at` |
