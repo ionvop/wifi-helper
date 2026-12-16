@@ -55,7 +55,7 @@ enum WifiRequestStatus: string
     public function customerDescription(): string
     {
         return match ($this) {
-            self::Pending => 'We received your request. We will start updating your Wi-Fi soon.',
+            self::Pending => 'We received your request. We are waiting for your router to become available, then we will start updating your Wi-Fi.',
             self::Processing => 'We are updating your Wi-Fi now. This usually takes less than a minute.',
             self::Successful => 'Your Wi-Fi has been updated.',
             self::Failed => 'We could not update your Wi-Fi. Please try again or contact your internet provider.',
