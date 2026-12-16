@@ -18,11 +18,31 @@ use Illuminate\Support\Carbon;
  * @property string $data_model
  * @property string $ssid_parameter
  * @property string $password_parameter
+ * @property int $ssid_min_length
+ * @property int $ssid_max_length
+ * @property string|null $ssid_pattern
+ * @property int $password_min_length
+ * @property int $password_max_length
+ * @property string|null $password_pattern
  * @property bool $enabled
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['manufacturer', 'model', 'firmware_version', 'data_model', 'ssid_parameter', 'password_parameter', 'enabled'])]
+#[Fillable([
+    'manufacturer',
+    'model',
+    'firmware_version',
+    'data_model',
+    'ssid_parameter',
+    'password_parameter',
+    'ssid_min_length',
+    'ssid_max_length',
+    'ssid_pattern',
+    'password_min_length',
+    'password_max_length',
+    'password_pattern',
+    'enabled',
+])]
 class RouterParameterMapping extends Model
 {
     /** @use HasFactory<RouterParameterMappingFactory> */
@@ -36,6 +56,10 @@ class RouterParameterMapping extends Model
     protected function casts(): array
     {
         return [
+            'ssid_min_length' => 'integer',
+            'ssid_max_length' => 'integer',
+            'password_min_length' => 'integer',
+            'password_max_length' => 'integer',
             'enabled' => 'boolean',
         ];
     }
