@@ -3,15 +3,26 @@
 namespace App\Http\Requests;
 
 use App\Models\Router;
+use App\Models\RouterParameterMapping;
 use App\Models\User;
 use App\Models\WifiChangeRequest;
 use App\Services\RouterService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Regex;
 use Illuminate\Validation\Validator;
 
 class ChangeWifiRequest extends FormRequest
 {
+    private ?Router $resolvedRouter = null;
+
+    private bool $routerResolved = false;
+
+    private ?RouterParameterMapping $resolvedMapping = null;
+
+    private bool $mappingResolved = false;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -39,10 +50,30 @@ class ChangeWifiRequest extends FormRequest
      */
     public function rules(): array
     {
+        $mapping = $this->resolveMapping();
+        $ssidMin = $mapping->ssid_min_length ?? 1;
+        $ssidMax = $mapping->ssid_max_length ?? 32;
+        $passwordMin = $mapping->password_min_length ?? 8;
+        $passwordMax = $mapping->password_max_length ?? 63;
+
+        $ssidRules = ['required', 'string', "min:{$ssidMin}", "max:{$ssidMax}", 'regex:/^[A-Za-z0-9 ._-]+$/'];
+        $ssidPattern = $this->patternRule($mapping?->ssid_pattern);
+
+        if ($ssidPattern !== null) {
+            $ssidRules[] = $ssidPattern;
+        }
+
+        $passwordRules = ['required', 'string', "min:{$passwordMin}", "max:{$passwordMax}", 'regex:/^[\x20-\x7E]+$/'];
+        $passwordPattern = $this->patternRule($mapping?->password_pattern);
+
+        if ($passwordPattern !== null) {
+            $passwordRules[] = $passwordPattern;
+        }
+
         return [
             'router_id' => ['required', 'integer'],
-            'ssid' => ['required', 'string', 'max:32', 'regex:/^[A-Za-z0-9 ._-]+$/'],
-            'password' => ['required', 'string', 'min:8', 'max:63', 'regex:/^[\x20-\x7E]+$/'],
+            'ssid' => $ssidRules,
+            'password' => $passwordRules,
             'password_confirmation' => ['required', 'string', 'same:password'],
             'idempotency_key' => ['required', 'string', 'uuid'],
             'confirmed' => ['required', 'accepted'],
@@ -65,8 +96,7 @@ class ChangeWifiRequest extends FormRequest
                 /** @var User $user */
                 $user = $this->user();
 
-                $router = Router::forUser($user)
-                    ->find($this->integer('router_id'));
+                $router = $this->resolveRouter();
 
                 if ($router === null) {
                     $validator->errors()->add(
@@ -77,7 +107,7 @@ class ChangeWifiRequest extends FormRequest
                     return;
                 }
 
-                $mapping = app(RouterService::class)->resolveMapping($router);
+                $mapping = $this->resolveMapping();
 
                 if ($mapping === null) {
                     $validator->errors()->add(
@@ -153,5 +183,64 @@ class ChangeWifiRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * Resolve the router owned by the authenticated customer.
+     */
+    private function resolveRouter(): ?Router
+    {
+        if ($this->routerResolved) {
+            return $this->resolvedRouter;
+        }
+
+        $this->routerResolved = true;
+        $user = $this->user();
+        $routerId = $this->integer('router_id');
+
+        if (! $user instanceof User || $routerId <= 0) {
+            return null;
+        }
+
+        $this->resolvedRouter = Router::forUser($user)->find($routerId);
+
+        return $this->resolvedRouter;
+    }
+
+    /**
+     * Resolve the enabled parameter mapping for the selected router.
+     */
+    private function resolveMapping(): ?RouterParameterMapping
+    {
+        if ($this->mappingResolved) {
+            return $this->resolvedMapping;
+        }
+
+        $this->mappingResolved = true;
+        $router = $this->resolveRouter();
+
+        if ($router === null) {
+            return null;
+        }
+
+        $this->resolvedMapping = app(RouterService::class)->resolveMapping($router);
+
+        return $this->resolvedMapping;
+    }
+
+    /**
+     * Build a regex rule for a valid optional pattern.
+     */
+    private function patternRule(?string $pattern): ?Regex
+    {
+        if (! is_string($pattern) || $pattern === '') {
+            return null;
+        }
+
+        if (@preg_match($pattern, '') === false) {
+            return null;
+        }
+
+        return Rule::regex($pattern);
     }
 }
