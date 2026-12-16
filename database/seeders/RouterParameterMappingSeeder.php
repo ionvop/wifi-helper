@@ -12,6 +12,8 @@ class RouterParameterMappingSeeder extends Seeder
      */
     public function run(): void
     {
+        // Demo-only placeholder for the mock driver. Real hardware needs a
+        // mapping whose parameter paths are read from the device's live tree.
         RouterParameterMapping::factory()->create([
             'manufacturer' => 'DemoRouter',
             'model' => 'DR-1000',
