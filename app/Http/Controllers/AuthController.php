@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -27,32 +28,17 @@ class AuthController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $identity = $request->string('identity')->toString();
+        $identity = mb_strtolower(trim($request->string('identity')->toString()));
+        $user = $this->findByIdentity($identity);
+        $password = $request->string('password')->toString();
 
-        $identityColumn = User::query()->where('username', $identity)->exists() ? 'username' : 'email';
-
-        $credentials = [
-            $identityColumn => $identity,
-            'password' => $request->input('password'),
-        ];
-
-        if (! Auth::attempt($credentials)) {
+        if ($user === null || ! Hash::check($password, $user->password) || ! $this->isEligible($user)) {
             throw ValidationException::withMessages([
                 'identity' => __('auth.failed'),
             ]);
         }
 
-        /** @var User $user */
-        $user = Auth::user();
-
-        if (! $this->isEligible($user)) {
-            Auth::logout();
-
-            throw ValidationException::withMessages([
-                'identity' => __('auth.failed'),
-            ]);
-        }
-
+        Auth::login($user);
         $request->session()->regenerate();
 
         $destination = $user->isAdmin()
@@ -60,6 +46,26 @@ class AuthController extends Controller
             : route('dashboard');
 
         return redirect()->intended($destination);
+    }
+
+    /**
+     * Find a user by case-insensitive username, then case-insensitive email.
+     */
+    private function findByIdentity(string $identity): ?User
+    {
+        $user = User::query()
+            ->whereRaw('LOWER(username) = ?', [$identity])
+            ->first();
+
+        if ($user instanceof User) {
+            return $user;
+        }
+
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$identity])
+            ->first();
+
+        return $user instanceof User ? $user : null;
     }
 
     /**
