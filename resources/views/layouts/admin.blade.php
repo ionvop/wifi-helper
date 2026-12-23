@@ -95,5 +95,47 @@
                 </aside>
             </div>
         </div>
+
+        <script>
+            (() => {
+                const toggle = document.getElementById('admin-nav-drawer');
+                const desktop = window.matchMedia('(min-width: 1024px)');
+                const storageKey = 'admin-nav-collapsed';
+
+                if (! toggle) {
+                    return;
+                }
+
+                const isCollapsed = () => {
+                    try {
+                        return localStorage.getItem(storageKey) === '1';
+                    } catch {
+                        return false;
+                    }
+                };
+
+                const applyDesktopDefault = () => {
+                    if (desktop.matches) {
+                        toggle.checked = ! isCollapsed();
+                    }
+                };
+
+                applyDesktopDefault();
+
+                toggle.addEventListener('change', () => {
+                    if (! desktop.matches) {
+                        return;
+                    }
+
+                    try {
+                        localStorage.setItem(storageKey, toggle.checked ? '0' : '1');
+                    } catch {
+                        // Ignore storage failures (e.g. private browsing).
+                    }
+                });
+
+                desktop.addEventListener('change', applyDesktopDefault);
+            })();
+        </script>
     </body>
 </html>
