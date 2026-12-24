@@ -28,7 +28,7 @@ function apiClientQuery(Request $request): array
 
 test('retrieves the device list', function () {
     Http::fake([
-        'acs.example.com:7557/devices/' => Http::response([
+        'acs.example.com:7557/devices/?*' => Http::response([
             ['_id' => 'device-1', '_deviceId' => ['_SerialNumber' => 'SERIAL-1']],
             ['_id' => 'device-2', '_deviceId' => ['_SerialNumber' => 'SERIAL-2']],
         ]),
@@ -38,8 +38,13 @@ test('retrieves the device list', function () {
 
     expect($result)->toHaveCount(2)
         ->and($result[0]['_id'])->toBe('device-1');
-    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
-        && $request->url() === 'https://acs.example.com:7557/devices/');
+    Http::assertSent(function (Request $request): bool {
+        $query = apiClientQuery($request);
+
+        return $request->method() === 'GET'
+            && str_starts_with($request->url(), 'https://acs.example.com:7557/devices/?')
+            && ($query['projection'] ?? null) === '_id,_lastInform,_deviceId';
+    });
 });
 
 test('retrieves a device with basic authentication and configured timeouts', function () {
@@ -85,7 +90,7 @@ test('retrieves wifi parameters from the nested device tree', function () {
     Http::assertSent(fn (Request $request): bool => str_starts_with($request->url(), 'https://acs.example.com:7557/devices/?'));
 });
 
-test('submits a wifi change task to the device tasks endpoint with a connection request', function () {
+test('submits a wifi change task without a connection request and with a unique key', function () {
     Http::fake([
         'acs.example.com:7557/devices/device-1/tasks*' => Http::response(['_id' => 'task-1', 'device' => 'device-1']),
     ]);
@@ -95,14 +100,16 @@ test('submits a wifi change task to the device tasks endpoint with a connection 
         'ssidParameter' => 'Device.WiFi.SSID.1.SSID',
         'passwordParameter' => 'Device.WiFi.AccessPoint.1.Security.KeyPassphrase',
         'password' => 'SecretPassword123!',
+        'uniqueKey' => 'wifi-request-42',
     ]);
 
     expect($result['_id'])->toBe('task-1');
     Http::assertSent(function (Request $request) {
         return $request->method() === 'POST'
-            && $request->url() === 'https://acs.example.com:7557/devices/device-1/tasks?connection_request'
+            && $request->url() === 'https://acs.example.com:7557/devices/device-1/tasks'
             && ! isset($request['device'])
             && $request['name'] === 'setParameterValues'
+            && $request['uniqueKey'] === 'wifi-request-42'
             && $request['parameterValues'] === [
                 ['Device.WiFi.SSID.1.SSID', 'New-WiFi', 'xsd:string'],
                 ['Device.WiFi.AccessPoint.1.Security.KeyPassphrase', 'SecretPassword123!', 'xsd:string'],
@@ -123,7 +130,7 @@ test('encodes device ids in the task endpoint path', function () {
     ]);
 
     Http::assertSent(fn (Request $request): bool => $request->url()
-        === 'https://acs.example.com:7557/devices/00236a-96318REF-SR360NA0A4%252D0003196/tasks?connection_request');
+        === 'https://acs.example.com:7557/devices/00236a-96318REF-SR360NA0A4%252D0003196/tasks');
 });
 
 test('reports a queued task as pending', function () {
