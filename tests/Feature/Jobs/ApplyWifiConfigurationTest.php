@@ -58,7 +58,7 @@ test('accepted task stores task id and dispatches monitor job', function () {
 
     $request->refresh();
     expect($request->status)->toBe(WifiRequestStatus::Processing)
-        ->and($request->genieacs_task_id)->toBe('mock-task-device-1')
+        ->and($request->genieacs_task_id)->toBe('mock-task-wifi-request-'.$request->id)
         ->and($request->wifi_password_encrypted)->toBeNull()
         ->and($request->wifi_password_expires_at)->toBeNull();
     Bus::assertDispatched(MonitorGenieAcsTask::class, fn (MonitorGenieAcsTask $job) => $job->wifiChangeRequestId === $request->id);
@@ -80,6 +80,31 @@ test('duplicate job does not create a second genieacs task', function () {
     expect($request->genieacs_task_id)->toBe('existing-task')
         ->and($request->status)->toBe(WifiRequestStatus::Processing);
     Bus::assertNotDispatched(MonitorGenieAcsTask::class);
+});
+
+test('two apply runs for the same request submit the same unique key', function () {
+    $request = applyJobRequest();
+    $client = (new MockGenieAcsClient)->withTaskStatus('queued');
+    $this->app->instance(GenieAcsClient::class, $client);
+    Bus::fake([MonitorGenieAcsTask::class]);
+
+    handleApplyJob($request);
+    $firstTaskId = $request->refresh()->genieacs_task_id;
+
+    // Simulate a worker that died after the NBI accepted the task but before
+    // the request transitioned to Processing.
+    $request->forceFill([
+        'status' => WifiRequestStatus::Pending,
+        'genieacs_task_id' => null,
+    ])->save();
+    app(WifiPasswordReplayService::class)->store($request, 'NeverEchoThisPassword123!');
+
+    handleApplyJob($request);
+
+    $request->refresh();
+    expect($firstTaskId)->toBe('mock-task-wifi-request-'.$request->id)
+        ->and($request->genieacs_task_id)->toBe($firstTaskId)
+        ->and($request->status)->toBe(WifiRequestStatus::Processing);
 });
 
 test('transient submission failure preserves replay material and is retryable', function () {
