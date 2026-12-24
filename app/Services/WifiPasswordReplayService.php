@@ -62,7 +62,10 @@ class WifiPasswordReplayService
         $restored = WifiChangeRequest::where('id', $request->id)
             ->whereNull('wifi_password_encrypted')
             ->update([
-                'wifi_password_encrypted' => encrypt($password),
+                // The query builder bypasses the model's `encrypted` cast, which
+                // uses encrypt($value, false). Match it so consume() decrypts to
+                // the original plaintext instead of a serialized string.
+                'wifi_password_encrypted' => encrypt($password, false),
                 'wifi_password_expires_at' => $expiresAt,
             ]);
 
