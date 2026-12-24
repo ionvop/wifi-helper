@@ -13,7 +13,9 @@ class GenieAcsApiClient implements GenieAcsClient
      */
     public function getDevices(): array
     {
-        $response = $this->request()->get('/devices/')->throw()->json();
+        $response = $this->request()->get('/devices/', [
+            'projection' => '_id,_lastInform,_deviceId',
+        ])->throw()->json();
 
         if (! is_array($response)) {
             return [];
@@ -47,20 +49,29 @@ class GenieAcsApiClient implements GenieAcsClient
     }
 
     /**
-     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
+     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string, uniqueKey?: string}  $parameters
      * @return array<string, mixed>
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array
     {
-        return $this->request()->post(
-            '/devices/'.rawurlencode($deviceId).'/tasks?connection_request',
-            [
-                'name' => 'setParameterValues',
-                'parameterValues' => [
-                    [$parameters['ssidParameter'], $parameters['ssid'], 'xsd:string'],
-                    [$parameters['passwordParameter'], $parameters['password'], 'xsd:string'],
-                ],
+        $task = [
+            'name' => 'setParameterValues',
+            'parameterValues' => [
+                [$parameters['ssidParameter'], $parameters['ssid'], 'xsd:string'],
+                [$parameters['passwordParameter'], $parameters['password'], 'xsd:string'],
             ],
+        ];
+
+        if (isset($parameters['uniqueKey']) && $parameters['uniqueKey'] !== '') {
+            $task['uniqueKey'] = $parameters['uniqueKey'];
+        }
+
+        // No connection_request: the NBI returns the task _id immediately and
+        // MonitorGenieAcsTask owns polling. GenieACS replaces any existing task
+        // with the same device + uniqueKey, so retries stay idempotent.
+        return $this->request()->post(
+            '/devices/'.rawurlencode($deviceId).'/tasks',
+            $task,
         )->throw()->json();
     }
 
@@ -77,7 +88,9 @@ class GenieAcsApiClient implements GenieAcsClient
 
         if ($task === []) {
             // GenieACS deletes a task once the CPE executes it successfully, so
-            // an absent task means it completed. Faulted tasks stay queued.
+            // an absent task usually means it completed. Faulted tasks stay queued,
+            // but an absent task can also mean it was deleted without succeeding
+            // (e.g. replaced via uniqueKey or removed by an administrator).
             return ['_id' => $taskId, 'status' => 'done'];
         }
 
