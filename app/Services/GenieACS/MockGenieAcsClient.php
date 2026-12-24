@@ -127,7 +127,7 @@ class MockGenieAcsClient implements GenieAcsClient
     }
 
     /**
-     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string}  $parameters
+     * @param  array{ssid: string, ssidParameter: string, passwordParameter: string, password: string, uniqueKey?: string}  $parameters
      * @return array{_id: string, device: string, status: string}
      */
     public function changeWifiSettings(string $deviceId, array $parameters): array
@@ -147,7 +147,10 @@ class MockGenieAcsClient implements GenieAcsClient
         $this->appliedPassword = $parameters['password'];
         $this->deviceId = $deviceId;
 
-        $taskId = 'mock-task-'.$deviceId;
+        $uniqueKey = $parameters['uniqueKey'] ?? null;
+        $taskId = is_string($uniqueKey) && $uniqueKey !== ''
+            ? 'mock-task-'.$uniqueKey
+            : 'mock-task-'.$deviceId;
 
         $this->putState($this->deviceCacheKey($deviceId), [
             'ssid' => $this->ssid,
@@ -155,8 +158,11 @@ class MockGenieAcsClient implements GenieAcsClient
             'password' => $this->appliedPassword,
         ]);
 
+        // Keying the task by uniqueKey mirrors GenieACS replacing an existing
+        // task with the same device + uniqueKey instead of duplicating it.
         $this->putState($this->taskCacheKey($taskId), [
             'device' => $deviceId,
+            'uniqueKey' => $uniqueKey,
             'status' => 'queued',
             'completes_at' => now()->addSeconds(self::TASK_COMPLETION_DELAY_SECONDS)->getTimestamp(),
         ]);
