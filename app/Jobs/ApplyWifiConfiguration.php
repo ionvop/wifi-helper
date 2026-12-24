@@ -111,6 +111,7 @@ class ApplyWifiConfiguration implements ShouldBeUnique, ShouldQueue
                 'ssidParameter' => $mapping->ssid_parameter,
                 'passwordParameter' => $mapping->password_parameter,
                 'password' => $password,
+                'uniqueKey' => 'wifi-request-'.$request->id,
             ]);
         } catch (GenieAcsException $exception) {
             app(GenieAcsFailureLogger::class)->log('Wi-Fi configuration submission failed', $exception, [
